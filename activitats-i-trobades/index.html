@@ -823,60 +823,70 @@
         setTargetItem(null);
       };
 
+      const buildCleanWhatsAppMessage = (ev, senderFamilyName) => {
+        const isMeeting = ev.kind === "meeting";
+        const typeLabel = isMeeting ? "Trobada" : "Activitat";
+        const cleanTitle = String(ev.title || typeLabel).trim();
+        const cleanLocation = String(ev.location || "")
+          .replace(/\b(sopar|dinar|esmorzar|berenar|patinar|activitat|trobada)\b/gi, "")
+          .trim();
+
+        const dateLine =
+          isMeeting && ev.endDate && ev.endDate !== ev.startDate
+            ? `📅 *Dates:* del ${ev.startDate} al ${ev.endDate}`
+            : `${ev.startDate ? `📅 *Data:* ${ev.startDate}` : ""}${!isMeeting && ev.time ? `  ·  🕒 *Hora:* ${ev.time}` : ""}`.trim();
+
+        const attendeeGroups = Object.entries(ev.attendees || {})
+          .filter(([, mems]) => Array.isArray(mems) && mems.length > 0)
+          .map(([fam, mems]) => `   • *${fam}:* ${mems.join(", ")}`);
+
+        const sections = [
+          `🌊 *ACTIVITATS I TROBADES*`,
+          `✨ *${typeLabel}:* *${cleanTitle}*`,
+          "────────────────────",
+          dateLine || "",
+          cleanLocation ? `📍 *Lloc:* ${cleanLocation}` : "",
+          senderFamilyName ? `👨‍👩‍👧‍👦 *Organitza:* ${senderFamilyName}` : "",
+          attendeeGroups.length > 0 ? `✅ *Apuntats:*
+${attendeeGroups.join("
+")}` : ""
+        ];
+
+        return sections.filter(Boolean).join("
+");
+      };
+
       const handleNotifyGroup = async (ev) => {
         if (!ev || notifyingId) return;
         setNotifyingId(ev.id);
         setNotifyToast("");
 
-        const isMeeting = ev.kind === "meeting";
-        const dateLabel =
-          isMeeting && ev.endDate && ev.endDate !== ev.startDate
-            ? `del ${ev.startDate} al ${ev.endDate}`
-            : `${ev.startDate || ""}${!isMeeting && ev.time ? ` a les ${ev.time}` : ""}`.trim();
-        const attendeesLines = Object.entries(ev.attendees || {})
-          .filter(([, mems]) => Array.isArray(mems) && mems.length > 0)
-          .map(([fam, mems]) => `• ${fam}: ${mems.join(", ")}`)
-          .join("\n");
-        const formattedText = [
-          "🌊 *Activitats i Trobades*",
-          `*${isMeeting ? "Trobada" : "Activitat"}:* ${ev.title}`,
-          dateLabel ? `*Quan:* ${dateLabel}` : "",
-          ev.location ? `*On:* ${ev.location}` : "",
-          `*Notificat per:* ${currentFamily.name}`,
-          attendeesLines ? `*Apuntats:*\n${attendeesLines}` : ""
-        ]
-          .filter(Boolean)
-          .join("\n");
+        const formattedText = buildCleanWhatsAppMessage(ev, currentFamily.name);
+        const waAppUrl = `whatsapp://send?text=${encodeURIComponent(formattedText)}`;
+        const waWebUrl = `https://wa.me/?text=${encodeURIComponent(formattedText)}`;
 
-        try {
-          const res = await fetch("/api/notify-whatsapp", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ event: ev, familyName: currentFamily.name })
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data.mode === "webhook" || data.mode === "whatsapp_api") {
-              setNotifyToast("Notificació enviada al grup de WhatsApp via Make.");
-              setNotifyingId(null);
-              return;
+        // Obertura immediata a WhatsApp per evitar esperes ni el menú genèric del sistema
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+        if (isMobile) {
+          window.location.href = waAppUrl;
+          setTimeout(() => {
+            if (document.visibilityState === "visible") {
+              window.open(waWebUrl, "_blank", "noopener,noreferrer");
             }
-          }
-        } catch (_) {}
-
-        if (navigator.share) {
-          try {
-            await navigator.share({ title: ev.title, text: formattedText });
-            setNotifyToast("Compartit amb WhatsApp / dispositiu.");
-            setNotifyingId(null);
-            return;
-          } catch (_) {}
+          }, 600);
+        } else {
+          window.open(waWebUrl, "_blank", "noopener,noreferrer");
         }
 
-        const waUrl = `https://wa.me/?text=${encodeURIComponent(formattedText)}`;
-        window.open(waUrl, "_blank", "noopener,noreferrer");
-        setNotifyToast("S'ha obert WhatsApp amb el missatge preparat per enviar al grup.");
+        setNotifyToast("Missatge preparat i WhatsApp obert per triar el grup.");
         setNotifyingId(null);
+
+        // Si hi ha webhook configurat al servidor, es notifica en segon pla sense bloquejar la UI
+        fetch("/api/notify-whatsapp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ event: ev, familyName: currentFamily.name, formattedMessage: formattedText })
+        }).catch(() => {});
       };
 
       const handleDeleteEvent = async (item) => {
