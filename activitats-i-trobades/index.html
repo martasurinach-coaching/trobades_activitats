@@ -190,18 +190,6 @@
   <script>
     const { useState, useEffect } = React;
 
-    // Substitueix aquests valors pels del teu projecte de Firebase Console
-  const [firebaseConfig, setFirebaseConfig] = useState(null);
-
-useEffect(() => {
-  fetch("/api/config")
-    .then((r) => (r.ok ? r.json() : null))
-    .then((cfg) => {
-      if (cfg && cfg.apiKey) setFirebaseConfig(cfg);
-    })
-    .catch(() => {});
-}, []);
-
     const FAMILIES = [
       { id: "garcia-die-gonzalez", name: "Familia Garcia-Die - Gonzalez", members: ["Laura", "Ritxi", "Jan", "Abril"] },
       { id: "iatsuk-surinach", name: "Familia Iatsuk - Suriñach", members: ["Sasha", "Marta", "Polina", "Matvii"] },
@@ -228,6 +216,7 @@ useEffect(() => {
     }
 
     function App() {
+      const [firebaseConfig, setFirebaseConfig] = useState(null);
       const [selectedFamilyId, setSelectedFamilyId] = useState(FAMILIES[0].id);
       const [hasChosenFamily, setHasChosenFamily] = useState(false);
       const [activeTab, setActiveTab] = useState("agent");
@@ -283,12 +272,20 @@ useEffect(() => {
       const [dbRef, setDbRef] = useState(null);
 
       const currentFamily = FAMILIES.find((f) => f.id === selectedFamilyId) || FAMILIES[0];
-      const firebaseConfigured = FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith("POSA_");
 
       useEffect(() => {
-        if (!firebaseConfigured || !window.__FIREBASE__) return;
+        fetch("/api/config")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((cfg) => {
+            if (cfg && cfg.apiKey && cfg.projectId) setFirebaseConfig(cfg);
+          })
+          .catch(() => {});
+      }, []);
+
+      useEffect(() => {
+        if (!firebaseConfig || !window.__FIREBASE__) return;
         const { initializeApp, getFirestore, collection, onSnapshot } = window.__FIREBASE__;
-        const app = initializeApp(FIREBASE_CONFIG);
+        const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         setDbRef({ db, ...window.__FIREBASE__ });
 
@@ -305,7 +302,7 @@ useEffect(() => {
           if (list.length) setMessages(list);
         });
         return () => { unsubAct(); unsubMeet(); unsubMsgs(); };
-      }, [firebaseConfigured]);
+      }, [firebaseConfig]);
 
       useEffect(() => {
         setActivities((prev) => prev.filter((i) => !isExpiredPlus2(i.endDate)));
