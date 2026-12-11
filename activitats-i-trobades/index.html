@@ -154,6 +154,14 @@
     }
     .chip.active { background: var(--sea-mid); color: #fff; border-color: var(--sea-mid); }
     .chat-box { display: flex; flex-direction: column; gap: 10px; }
+    .chat-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-soft);
+    }
     .chat-messages {
       max-height: 52vh;
       overflow-y: auto;
@@ -304,48 +312,70 @@
       return new Date() > cutoff;
     }
 
+    function extractCleanTitle(rawTitle, rawText, kind) {
+      const candidate = String(rawTitle || rawText || "").trim();
+      const cleaned = candidate
+        .replace(/^(crear|crea|proposar|proposo|fer|faig|afegir|afegeixo|organitzar|organitzo|planificar|planifico)\s+(una\s+|un\s+|l'|la\s+|el\s+)?(activitat|trobada)(\s+(de|d'|a|per)\s+)?/i, "")
+        .replace(/(el|la|els|les|demà|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous).*$/i, "")
+        .trim();
+      if (cleaned.length >= 2) {
+        return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+      }
+      return kind === "activity" ? "Activitat" : "Trobada";
+    }
+
+    function extractExplicitLocation(text) {
+      const m = String(text || "").match(/(?:a|al|a la|a l'|en|a cal|a can)\s+([A-ZÀ-Ú][a-zà-ú]+(?:\s+(?:del|de la|de l'|d'|i)?\s*[A-ZÀ-Ú][a-zà-ú]+){0,3})/);
+      if (!m || !m[1]) return "";
+      const loc = m[1].trim();
+      if (/^(demà|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous|les\s+\d)/i.test(loc)) {
+        return "";
+      }
+      return loc;
+    }
+
+    function extractExplicitTime(text) {
+      const m = String(text || "").match(/(\d{1,2})(?::(\d{2}))?\s*(?:h|hores)?/);
+      if (!m) return "";
+      const hh = String(Math.min(23, Math.max(0, parseInt(m[1], 10)))).padStart(2, "0");
+      const mm = String(Math.min(59, Math.max(0, parseInt(m[2] || "0", 10)))).padStart(2, "0");
+      return `${hh}:${mm}`;
+    }
+
+    function extractExplicitDate(text, baseDateStr) {
+      const isoMatch = String(text || "").match(/(202\d-\d{2}-\d{2})/);
+      if (isoMatch) return isoMatch[1];
+
+      const slashMatch = String(text || "").match(/(\d{1,2})\/(\d{1,2})(?:\/(202\d))?/);
+      if (slashMatch) {
+        const day = String(parseInt(slashMatch[1], 10)).padStart(2, "0");
+        const month = String(parseInt(slashMatch[2], 10)).padStart(2, "0");
+        const year = slashMatch[3] || baseDateStr.slice(0, 4);
+        return `${year}-${month}-${day}`;
+      }
+
+      const lower = String(text || "").toLowerCase();
+      const base = new Date(baseDateStr + "T12:00:00");
+      if (lower.includes("demà")) {
+        const d = new Date(base.getTime() + 24 * 60 * 60 * 1000);
+        return d.toISOString().slice(0, 10);
+      }
+      if (lower.includes("avui")) {
+        return baseDateStr;
+      }
+      return "";
+    }
+
     function App() {
       const [firebaseConfig, setFirebaseConfig] = useState(null);
       const [selectedFamilyId, setSelectedFamilyId] = useState(FAMILIES[0].id);
       const [hasChosenFamily, setHasChosenFamily] = useState(false);
       const [activeTab, setActiveTab] = useState("agent");
 
-      const [activities, setActivities] = useState([
-        {
-          id: "act-1",
-          title: "Passejada entre vinyes i esmorzar",
-          startDate: TODAY,
-          endDate: TODAY,
-          time: "10:00",
-          location: "Vilafranca del Penedès",
-          attendees: { "Familia Garcia-Die - Gonzalez": ["Laura", "Ritxi"] },
-          confirmed: false
-        }
-      ]);
+      const [activities, setActivities] = useState([]);
+      const [meetings, setMeetings] = useState([]);
 
-      const [meetings, setMeetings] = useState([
-        {
-          id: "meet-1",
-          title: "Cap de setmana a Vilafranca i cala",
-          startDate: TODAY,
-          endDate: TODAY,
-          time: "17:00",
-          location: "Vilafranca del Penedès",
-          attendees: {
-            "Familia Garcia-Die - Gonzalez": ["Laura", "Ritxi", "Jan", "Abril"],
-            "Familia Suriñach - Ros": ["Amando G", "Josefina"]
-          },
-          confirmed: true,
-          meals: [
-            { id: "m-1", slot: "Dinar", cookFamily: "Familia Garcia-Die - Gonzalez", buyFood: true },
-            { id: "m-2", slot: "Sopar", cookFamily: "Familia Suriñach - Ros", buyFood: true }
-          ]
-        }
-      ]);
-
-      const [messages, setMessages] = useState([
-        { id: "msg-1", sender: "bot", text: "Hola! Soc l'assistent d'Activitats i Trobades. Digues-me quan pots a Vilafranca o proposa una activitat o trobada." }
-      ]);
+      const [messages, setMessages] = useState([]);
       const [promptText, setPromptText] = useState("");
       const [sendingAgent, setSendingAgent] = useState(false);
 
@@ -356,7 +386,7 @@
       const [formStartDate, setFormStartDate] = useState(TODAY);
       const [formEndDate, setFormEndDate] = useState(TODAY);
       const [formTime, setFormTime] = useState("11:00");
-      const [formLocation, setFormLocation] = useState("Vilafranca del Penedès");
+      const [formLocation, setFormLocation] = useState("");
       const [pickedMembers, setPickedMembers] = useState([]);
 
       const [dbRef, setDbRef] = useState(null);
@@ -389,7 +419,7 @@
         });
         const unsubMsgs = onSnapshot(collection(db, "agentMessages"), (snap) => {
           const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-          if (list.length) setMessages(list);
+          setMessages(list);
         });
         return () => { unsubAct(); unsubMeet(); unsubMsgs(); };
       }, [firebaseConfig]);
@@ -409,6 +439,16 @@
         await dbRef.deleteDoc(dbRef.doc(dbRef.db, colName, id));
       };
 
+      const handleClearChatHistory = async () => {
+        const currentMsgs = [...messages];
+        setMessages([]);
+        if (dbRef) {
+          await Promise.all(
+            currentMsgs.map((m) => removeDoc("agentMessages", m.id).catch(() => {}))
+          );
+        }
+      };
+
       const toggleMember = (member) => {
         setPickedMembers((prev) => prev.includes(member) ? prev.filter((m) => m !== member) : [...prev, member]);
       };
@@ -420,7 +460,7 @@
         setFormStartDate(TODAY);
         setFormEndDate(TODAY);
         setFormTime("11:00");
-        setFormLocation("Vilafranca del Penedès");
+        setFormLocation("");
         setPickedMembers([...currentFamily.members]);
       };
 
@@ -431,7 +471,7 @@
         setFormStartDate(item.startDate || TODAY);
         setFormEndDate(item.endDate || item.startDate || TODAY);
         setFormTime(item.time || "11:00");
-        setFormLocation(item.location || "Vilafranca del Penedès");
+        setFormLocation(item.location || "");
         const existing = item.attendees?.[currentFamily.name];
         setPickedMembers(Array.isArray(existing) ? [...existing] : []);
       };
@@ -454,9 +494,9 @@
             id,
             title: formTitle.trim(),
             startDate: formStartDate,
-            endDate: formEndDate || formStartDate,
+            endDate: formStartDate,
             time: formTime,
-            location: formLocation.trim() || "Vilafranca del Penedès",
+            location: formLocation.trim(),
             attendees,
             confirmed: false
           };
@@ -469,7 +509,7 @@
             startDate: formStartDate,
             endDate: formEndDate || formStartDate,
             time: formTime,
-            location: formLocation.trim() || "Vilafranca del Penedès",
+            location: formLocation.trim(),
             attendees,
             confirmed: false,
             meals: []
@@ -496,9 +536,9 @@
             ...targetItem,
             title: formTitle.trim(),
             startDate: formStartDate,
-            endDate: formEndDate || formStartDate,
+            endDate: formStartDate,
             time: formTime,
-            location: formLocation.trim() || "Vilafranca del Penedès",
+            location: formLocation.trim(),
             attendees: nextAttendees
           };
           setActivities((prev) => prev.map((a) => (a.id === targetItem.id ? updatedItem : a)));
@@ -510,7 +550,7 @@
             startDate: formStartDate,
             endDate: formEndDate || formStartDate,
             time: formTime,
-            location: formLocation.trim() || "Vilafranca del Penedès",
+            location: formLocation.trim(),
             attendees: nextAttendees
           };
           setMeetings((prev) => prev.map((m) => (m.id === targetItem.id ? updatedItem : m)));
@@ -611,16 +651,20 @@
         setSendingAgent(true);
 
         const userMsg = { id: `u-${Date.now()}`, sender: "user", text, createdAt: Date.now() };
-        setMessages((prev) => [...prev, userMsg]);
+        const nextHistory = [...messages, userMsg];
+        setMessages(nextHistory);
         await persistDoc("agentMessages", userMsg.id, userMsg);
 
         let replyText = "";
+        let actionObj = { type: "ASK_CLARIFICATION" };
+
         try {
           const res = await fetch("/api/agent", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               message: text,
+              history: nextHistory,
               activeFamily: currentFamily.name,
               families: FAMILIES,
               currentDate: TODAY
@@ -628,70 +672,109 @@
           });
           if (res.ok) {
             const data = await res.json();
-            replyText = data.reply;
-            if (data.action?.type === "CREATE_ACTIVITY") {
-              const newAct = {
-                id: `act-${Date.now()}`,
-                title: data.action.title || text,
-                startDate: data.action.startDate || TODAY,
-                endDate: data.action.endDate || data.action.startDate || TODAY,
-                time: data.action.time || "11:00",
-                location: data.action.location || "Vilafranca del Penedès",
-                attendees: { [currentFamily.name]: [...currentFamily.members] },
-                confirmed: false
-              };
-              setActivities((prev) => [newAct, ...prev]);
-              await persistDoc("activities", newAct.id, newAct);
-            } else if (data.action?.type === "CREATE_MEETING") {
-              const newMeet = {
-                id: `meet-${Date.now()}`,
-                title: data.action.title || `Trobada ${currentFamily.name}`,
-                startDate: data.action.startDate || TODAY,
-                endDate: data.action.endDate || data.action.startDate || TODAY,
-                time: data.action.time || "17:00",
-                location: data.action.location || "Vilafranca del Penedès",
-                attendees: { [currentFamily.name]: [...currentFamily.members] },
-                confirmed: false,
-                meals: []
-              };
-              setMeetings((prev) => [newMeet, ...prev]);
-              await persistDoc("meetings", newMeet.id, newMeet);
-            }
+            replyText = String(data.reply || "").trim();
+            if (data.action) actionObj = data.action;
           }
         } catch (_) {}
 
         if (!replyText) {
           const lower = text.toLowerCase();
-          if (lower.includes("propos") || lower.includes("activitat")) {
-            const newAct = {
-              id: `act-${Date.now()}`,
-              title: text.replace(/^proposo\s+/i, ""),
-              startDate: TODAY,
-              endDate: TODAY,
-              time: "11:30",
-              location: "Vilafranca del Penedès",
-              attendees: { [currentFamily.name]: [...currentFamily.members] },
-              confirmed: false
-            };
-            setActivities((prev) => [newAct, ...prev]);
-            await persistDoc("activities", newAct.id, newAct);
-            replyText = `He afegit l'activitat "${newAct.title}" a Activitats perquè la resta s'hi pugui apuntar.`;
+          const isMultiDayMeeting = lower.includes("trobada") || lower.includes("cap de setmana") || lower.includes("dies");
+          const isSingleDayActivity = lower.includes("sopar") || lower.includes("dinar") || lower.includes("esmorzar") || lower.includes("activitat") || lower.includes("patinar") || lower.includes("passejada");
+          const foundDate = extractExplicitDate(text, TODAY);
+          const foundTime = extractExplicitTime(text);
+          const foundLoc = extractExplicitLocation(text);
+
+          if (!isMultiDayMeeting && !isSingleDayActivity && !foundDate && !foundTime) {
+            actionObj = { type: "ASK_CLARIFICATION" };
+            replyText = "Per deixar-ho clar, indica'm quina activitat (un dia) o trobada (més d'un dia) vols fer, quin lloc serà, quan serà (dia i hora) i quina duració tindrà.";
           } else {
-            const newMeet = {
-              id: `meet-${Date.now()}`,
-              title: text,
-              startDate: TODAY,
-              endDate: TODAY,
-              time: "17:00",
-              location: "Vilafranca del Penedès",
-              attendees: { [currentFamily.name]: [...currentFamily.members] },
-              confirmed: false,
-              meals: []
-            };
-            setMeetings((prev) => [newMeet, ...prev]);
-            await persistDoc("meetings", newMeet.id, newMeet);
-            replyText = `He anotat la disponibilitat/trobada a Trobades (${currentFamily.name}) per fer match amb altres famílies.`;
+            const missing = [];
+            if (!foundLoc) missing.push("el lloc");
+            if (!foundDate || (!isMultiDayMeeting && !foundTime)) missing.push("quan serà (dia i hora)");
+            if (isMultiDayMeeting && (!actionObj.endDate || actionObj.endDate === foundDate)) {
+              missing.push("la duració en dies");
+            }
+
+            if (missing.length > 0) {
+              actionObj = {
+                type: "ASK_CLARIFICATION",
+                title: extractCleanTitle("", text, isMultiDayMeeting ? "meeting" : "activity"),
+                startDate: foundDate,
+                endDate: isMultiDayMeeting ? (actionObj.endDate || "") : foundDate,
+                time: foundTime,
+                location: foundLoc,
+                durationDays: isMultiDayMeeting ? Number(actionObj.durationDays || 0) : 1
+              };
+              replyText = `Per agendar-ho bé, indica'm: ${missing.join(", ")}.`;
+            } else if (isMultiDayMeeting) {
+              actionObj = {
+                type: "CREATE_MEETING",
+                title: extractCleanTitle("", text, "meeting"),
+                startDate: foundDate,
+                endDate: actionObj.endDate,
+                time: foundTime || "17:00",
+                location: foundLoc,
+                durationDays: Number(actionObj.durationDays || 2)
+              };
+              replyText = `Trobada registrada: "${actionObj.title}" a ${actionObj.location}, del ${actionObj.startDate} al ${actionObj.endDate}.`;
+            } else {
+              actionObj = {
+                type: "CREATE_ACTIVITY",
+                title: extractCleanTitle("", text, "activity"),
+                startDate: foundDate,
+                endDate: foundDate,
+                time: foundTime,
+                location: foundLoc,
+                durationDays: 1
+              };
+              replyText = `Activitat registrada: "${actionObj.title}" a ${actionObj.location}, el ${actionObj.startDate} a les ${actionObj.time} (1 dia).`;
+            }
           }
+        }
+
+        const durationDays = Number(actionObj.durationDays || 1);
+        const hasValidLocation = Boolean(String(actionObj.location || "").trim());
+        const hasValidWhen = Boolean(actionObj.startDate && (durationDays > 1 || actionObj.time));
+        const hasValidDuration = durationDays === 1 ? Boolean(actionObj.time) : Boolean(actionObj.endDate && actionObj.endDate > actionObj.startDate);
+
+        if (actionObj.type === "CREATE_ACTIVITY" && hasValidLocation && hasValidWhen && hasValidDuration) {
+          const cleanName = extractCleanTitle(actionObj.title, text, "activity");
+          const newAct = {
+            id: `act-${Date.now()}`,
+            title: cleanName,
+            startDate: actionObj.startDate,
+            endDate: actionObj.startDate,
+            time: actionObj.time,
+            location: String(actionObj.location).trim(),
+            attendees: { [currentFamily.name]: [...currentFamily.members] },
+            confirmed: false
+          };
+          setActivities((prev) => [newAct, ...prev]);
+          await persistDoc("activities", newAct.id, newAct);
+        } else if (actionObj.type === "CREATE_MEETING" && durationDays > 1 && hasValidLocation && hasValidWhen && hasValidDuration) {
+          const cleanName = extractCleanTitle(actionObj.title, text, "meeting");
+          const newMeet = {
+            id: `meet-${Date.now()}`,
+            title: cleanName,
+            startDate: actionObj.startDate,
+            endDate: actionObj.endDate,
+            time: actionObj.time || "17:00",
+            location: String(actionObj.location).trim(),
+            attendees: { [currentFamily.name]: [...currentFamily.members] },
+            confirmed: false,
+            meals: []
+          };
+          setMeetings((prev) => [newMeet, ...prev]);
+          await persistDoc("meetings", newMeet.id, newMeet);
+        } else if (actionObj.type === "CREATE_ACTIVITY" || actionObj.type === "CREATE_MEETING") {
+          const missing = [];
+          if (!hasValidLocation) missing.push("el lloc");
+          if (!actionObj.startDate || !actionObj.time) missing.push("quan serà (dia i hora)");
+          if (actionObj.type === "CREATE_MEETING" && durationDays <= 1) {
+            missing.push("que sigui de més d'un dia amb data de fi");
+          }
+          replyText = `No ho he afegit encara perquè falta confirmar: ${missing.join(", ")}.`;
         }
 
         const botMsg = { id: `b-${Date.now() + 1}`, sender: "bot", text: replyText, createdAt: Date.now() + 1 };
@@ -718,7 +801,7 @@
                   "div",
                   null,
                   React.createElement("h1", { className: "brand-title" }, "Activitats i Trobades"),
-                  React.createElement("div", { className: "brand-sub" }, "Mediterrani · Costa Brava · Vinyes i Vilafranca")
+                  React.createElement("div", { className: "brand-sub" }, "Mediterrani · Costa Brava · Vinyes i família")
                 )
               )
             )
@@ -821,6 +904,16 @@
               { className: "card chat-box" },
               React.createElement(
                 "div",
+                { className: "chat-header-row" },
+                React.createElement("div", { style: { fontWeight: 700, fontSize: "0.95rem" } }, "Agent de planificació"),
+                React.createElement(
+                  "button",
+                  { type: "button", className: "btn btn-soft", onClick: handleClearChatHistory },
+                  "Esborra historial"
+                )
+              ),
+              React.createElement(
+                "div",
                 { className: "chat-messages" },
                 messages.map((m) =>
                   React.createElement("div", { key: m.id, className: `bubble ${m.sender}` }, m.text)
@@ -831,7 +924,7 @@
                 { className: "chat-form", onSubmit: handleSendAgent },
                 React.createElement("input", {
                   className: "input",
-                  placeholder: "Escriu quan pots o proposa una activitat...",
+                  placeholder: "Indica lloc, quan i duració de l'activitat o trobada...",
                   value: promptText,
                   onChange: (e) => setPromptText(e.target.value)
                 }),
@@ -854,7 +947,11 @@
                   "div",
                   { key: act.id, className: "card" },
                   React.createElement("div", { style: { fontWeight: 700, fontSize: "0.98rem" } }, act.title),
-                  React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } }, `${act.startDate}${act.endDate && act.endDate !== act.startDate ? " → " + act.endDate : ""} · ${act.time} · ${act.location}`),
+                  React.createElement(
+                    "div",
+                    { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } },
+                    `${act.startDate} · ${act.time}${act.location ? " · " + act.location : ""}`
+                  ),
                   Object.entries(act.attendees || {}).map(([fam, mems]) =>
                     React.createElement("div", { key: fam, style: { fontSize: "0.8rem", marginBottom: 3 } }, `${fam}: ${mems.join(", ")}`)
                   ),
@@ -884,7 +981,11 @@
                   "div",
                   { key: meet.id, className: "card" },
                   React.createElement("div", { style: { fontWeight: 700, fontSize: "0.98rem" } }, meet.title),
-                  React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } }, `${meet.startDate}${meet.endDate && meet.endDate !== meet.startDate ? " → " + meet.endDate : ""} · ${meet.time} · ${meet.location}`),
+                  React.createElement(
+                    "div",
+                    { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } },
+                    `${meet.startDate}${meet.endDate && meet.endDate !== meet.startDate ? " → " + meet.endDate : ""} · ${meet.time}${meet.location ? " · " + meet.location : ""}`
+                  ),
                   Object.entries(meet.attendees || {}).map(([fam, mems]) =>
                     React.createElement("div", { key: fam, style: { fontSize: "0.8rem", marginBottom: 3 } }, `${fam}: ${mems.join(", ")}`)
                   ),
@@ -1026,7 +1127,7 @@
                   },
                   React.createElement("input", {
                     className: "input",
-                    placeholder: "Títol",
+                    placeholder: "Nom net (ex: Sopar)",
                     value: formTitle,
                     onChange: (e) => setFormTitle(e.target.value),
                     required: true
@@ -1051,6 +1152,7 @@
                   }),
                   React.createElement("input", {
                     className: "input",
+                    placeholder: "Lloc",
                     value: formLocation,
                     onChange: (e) => setFormLocation(e.target.value)
                   }),
