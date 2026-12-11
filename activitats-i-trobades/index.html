@@ -321,9 +321,9 @@
       const s = String(raw || "").trim().toLowerCase();
       if (!s) return true;
       const stripped = s
-        .replace(/(avui|demà|dema|demà passat|dema passat|dilluns|dimarts|dimecres|dijous|divendres|dissabte|diumenge|finde|cap de setmana|junts|a les|a la|les|hores|h|del|al|dies|afegir|àpats|apats)/gi, " ")
-        .replace(/(gener|febrer|març|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)/gi, " ")
-        .replace(/\d{1,2}(:\d{2})?/g, " ")
+        .replace(/\b(avui|demà|dema|demà passat|dema passat|dilluns|dimarts|dimecres|dijous|divendres|dissabte|diumenge|finde|cap de setmana|junts|a les|a la|les|hores|h|del|al|dies|afegir|àpats|apats)\b/gi, " ")
+        .replace(/\b(gener|febrer|març|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)\b/gi, " ")
+        .replace(/\b\d{1,2}(:\d{2})?\b/g, " ")
         .replace(/[.,;:/-]+/g, " ")
         .trim();
       return stripped.length === 0;
@@ -361,7 +361,7 @@
         }
       }
 
-      const rangeMatch = lower.match(/(\d{1,2})\s*[-–a]\s*(\d{1,2})/);
+      const rangeMatch = lower.match(/\b(\d{1,2})\s*[-–a]\s*(\d{1,2})\b/);
       if (rangeMatch && monthCode) {
         const d1 = String(Math.min(31, Math.max(1, parseInt(rangeMatch[1], 10)))).padStart(2, "0");
         const d2 = String(Math.min(31, Math.max(1, parseInt(rangeMatch[2], 10)))).padStart(2, "0");
@@ -372,12 +372,12 @@
         };
       }
 
-      const isoMatch = str.match(/(202\d-\d{2}-\d{2})/);
+      const isoMatch = str.match(/\b(202\d-\d{2}-\d{2})\b/);
       if (isoMatch) {
         return { startDate: isoMatch[1], endDate: isoMatch[1], isRange: false };
       }
 
-      const slashMatch = str.match(/(\d{1,2})\/(\d{1,2})(?:\/(202\d))?/);
+      const slashMatch = str.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(202\d))?\b/);
       if (slashMatch) {
         const day = String(parseInt(slashMatch[1], 10)).padStart(2, "0");
         const month = String(parseInt(slashMatch[2], 10)).padStart(2, "0");
@@ -425,8 +425,8 @@
 
     function extractExplicitLocation(text) {
       const cleaned = String(text || "")
-        .replace(/(a\s+les\s+\d{1,2}(?::\d{2})?|\d{1,2}(?::\d{2})?\s*(?:h|hores)?|demà|dema|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous|finde|cap de setmana|junts|afegir|àpats|apats|\d{1,2}\s*[-–a]\s*\d{1,2})/gi, " ")
-        .replace(/(gener|febrer|març|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)/gi, " ")
+        .replace(/\b(a\s+les\s+\d{1,2}(?::\d{2})?|\d{1,2}(?::\d{2})?\s*(?:h|hores)?|demà|dema|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous|finde|cap de setmana|junts|afegir|àpats|apats|\d{1,2}\s*[-–a]\s*\d{1,2})\b/gi, " ")
+        .replace(/\b(gener|febrer|març|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)\b/gi, " ")
         .replace(/\s+/g, " ")
         .trim();
 
@@ -463,7 +463,7 @@
         lower.includes("finde") ||
         lower.includes("cap de setmana") ||
         lower.includes("varis dies") ||
-        /\d+\s+dies/.test(lower);
+        /\b\d+\s+dies\b/.test(lower);
       const hasSingleDayActivityWord =
         lower.includes("activitat") ||
         lower.includes("actiiivbtat") ||
@@ -498,7 +498,6 @@
       const [notifyToast, setNotifyToast] = useState("");
       const chatMessagesEndRef = useRef(null);
 
-      // modalType: null | 'create-event' | 'edit-event' | 'join-event'
       const [modalType, setModalType] = useState(null);
       const [targetItem, setTargetItem] = useState(null);
       const [formKind, setFormKind] = useState("activity");
@@ -718,20 +717,17 @@
         const attendeesLines = Object.entries(ev.attendees || {})
           .filter(([, mems]) => Array.isArray(mems) && mems.length > 0)
           .map(([fam, mems]) => `• ${fam}: ${mems.join(", ")}`)
-          .join("
-");
+          .join("\n");
         const formattedText = [
           "🌊 *Activitats i Trobades*",
           `*${isMeeting ? "Trobada" : "Activitat"}:* ${ev.title}`,
           dateLabel ? `*Quan:* ${dateLabel}` : "",
           ev.location ? `*On:* ${ev.location}` : "",
           `*Notificat per:* ${currentFamily.name}`,
-          attendeesLines ? `*Apuntats:*
-${attendeesLines}` : ""
+          attendeesLines ? `*Apuntats:*\n${attendeesLines}` : ""
         ]
           .filter(Boolean)
-          .join("
-");
+          .join("\n");
 
         try {
           const res = await fetch("/api/notify-whatsapp", {
@@ -826,7 +822,7 @@ ${attendeesLines}` : ""
         const parsedLoc = extractExplicitLocation(text);
         const parsedTitle = normalizeTitle(text);
         const intentInfo = detectKindAndMeals(text, dateInfo);
-        const daysMatch = text.toLowerCase().match(/(\d+)\s+dies/);
+        const daysMatch = text.toLowerCase().match(/\b(\d+)\s+dies\b/);
 
         const isExplicitNewEvent =
           Boolean(parsedTitle) &&
