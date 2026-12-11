@@ -285,7 +285,7 @@
   <div id="root"></div>
 
   <script>
-    const { useState, useEffect } = React;
+    const { useState, useEffect, useRef } = React;
 
     const FAMILIES = [
       { id: "garcia-die-gonzalez", name: "Familia Garcia-Die - Gonzalez", members: ["Laura", "Ritxi", "Jan", "Abril"] },
@@ -316,7 +316,7 @@
       const candidate = String(rawTitle || rawText || "").trim();
       const cleaned = candidate
         .replace(/^(crear|crea|proposar|proposo|fer|faig|afegir|afegeixo|organitzar|organitzo|planificar|planifico)\s+(una\s+|un\s+|l'|la\s+|el\s+)?(activitat|trobada)(\s+(de|d'|a|per)\s+)?/i, "")
-        .replace(/(el|la|els|les|demà|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous).*$/i, "")
+        .replace(/(el|la|els|les|demà|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous|a\s+les\s+\d|a\s+[A-ZÀ-Ú]).*$/i, "")
         .trim();
       if (cleaned.length >= 2) {
         return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
@@ -325,17 +325,17 @@
     }
 
     function extractExplicitLocation(text) {
-      const m = String(text || "").match(/(?:a|al|a la|a l'|en|a cal|a can)\s+([A-ZÀ-Ú][a-zà-ú]+(?:\s+(?:del|de la|de l'|d'|i)?\s*[A-ZÀ-Ú][a-zà-ú]+){0,3})/);
+      const m = String(text || "").match(/(?:^|\s)(?:a|al|a la|a l'|en|a cal|a can)\s+([A-ZÀ-Úa-zà-ú]+(?:\s+(?:del|de la|de l'|d'|i)?\s*[A-ZÀ-Úa-zà-ú]+){0,3})/);
       if (!m || !m[1]) return "";
-      const loc = m[1].trim();
-      if (/^(demà|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous|les\s+\d)/i.test(loc)) {
+      const loc = m[1].trim().replace(/[.,;]+$/, "");
+      if (/^(demà|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous|les\s+\d|la\s+platja|la\s+muntanya|\d)/i.test(loc)) {
         return "";
       }
-      return loc;
+      return loc.charAt(0).toUpperCase() + loc.slice(1);
     }
 
     function extractExplicitTime(text) {
-      const m = String(text || "").match(/(\d{1,2})(?::(\d{2}))?\s*(?:h|hores)?/);
+      const m = String(text || "").match(/(?:^|\s)(?:a\s+les\s+|a\s+la\s+|les\s+)?(\d{1,2})(?::(\d{2}))?\s*(?:h|hores)?(?=\s|[.,;]|$)/i);
       if (!m) return "";
       const hh = String(Math.min(23, Math.max(0, parseInt(m[1], 10)))).padStart(2, "0");
       const mm = String(Math.min(59, Math.max(0, parseInt(m[2] || "0", 10)))).padStart(2, "0");
@@ -363,7 +363,99 @@
       if (lower.includes("avui")) {
         return baseDateStr;
       }
+
+      const weekdayMap = {
+        dilluns: 1,
+        dimarts: 2,
+        dimecres: 3,
+        dijous: 4,
+        divendres: 5,
+        dissabte: 6,
+        diumenge: 0
+      };
+      for (const [dayName, targetDow] of Object.entries(weekdayMap)) {
+        if (lower.includes(dayName)) {
+          const currentDow = base.getDay();
+          let diff = (targetDow - currentDow + 7) % 7;
+          if (diff === 0) diff = 7;
+          const d = new Date(base.getTime() + diff * 24 * 60 * 60 * 1000);
+          return d.toISOString().slice(0, 10);
+        }
+      }
+
       return "";
+    }
+
+    function combineContextFromHistory(history, currentText, baseDateStr) {
+      const userTexts = [
+        ...(Array.isArray(history) ? history.filter((m) => m.sender === "user").map((m) => String(m.text || "")) : []),
+        String(currentText || "")
+      ];
+      const combined = userTexts.join(" | ");
+      const lowerAll = combined.toLowerCase();
+
+      const isMultiDayMeeting =
+        lowerAll.includes("trobada") ||
+        lowerAll.includes("cap de setmana") ||
+        /\d+\s+dies/.test(lowerAll);
+
+      const isSingleDayActivity =
+        lowerAll.includes("sopar") ||
+        lowerAll.includes("dinar") ||
+        lowerAll.includes("esmorzar") ||
+        lowerAll.includes("berenar") ||
+        lowerAll.includes("activitat") ||
+        lowerAll.includes("patinar") ||
+        lowerAll.includes("passejada");
+
+      let title = "";
+      for (let i = userTexts.length - 1; i >= 0; i--) {
+        const t = userTexts[i].trim();
+        const tLow = t.toLowerCase();
+        if (
+          tLow.includes("sopar") ||
+          tLow.includes("dinar") ||
+          tLow.includes("esmorzar") ||
+          tLow.includes("berenar") ||
+          tLow.includes("patinar") ||
+          tLow.includes("passejada") ||
+          tLow.includes("activitat") ||
+          tLow.includes("trobada")
+        ) {
+          title = extractCleanTitle("", t, isMultiDayMeeting ? "meeting" : "activity");
+          break;
+        }
+      }
+
+      let startDate = "";
+      let time = "";
+      let location = "";
+      for (let i = userTexts.length - 1; i >= 0; i--) {
+        if (!startDate) startDate = extractExplicitDate(userTexts[i], baseDateStr);
+        if (!time) time = extractExplicitTime(userTexts[i]);
+        if (!location) location = extractExplicitLocation(userTexts[i]);
+      }
+
+      const daysMatch = lowerAll.match(/(\d+)\s+dies/);
+      let durationDays = isMultiDayMeeting ? 2 : 1;
+      let endDate = startDate;
+      if (isMultiDayMeeting && daysMatch && startDate) {
+        durationDays = Math.max(2, parseInt(daysMatch[1], 10));
+        const sDateObj = new Date(startDate + "T12:00:00");
+        const eDateObj = new Date(sDateObj.getTime() + (durationDays - 1) * 24 * 60 * 60 * 1000);
+        endDate = eDateObj.toISOString().slice(0, 10);
+      }
+
+      return {
+        isMultiDayMeeting,
+        isSingleDayActivity,
+        title,
+        startDate,
+        endDate,
+        time,
+        location,
+        durationDays
+      };
     }
 
     function App() {
@@ -378,6 +470,7 @@
       const [messages, setMessages] = useState([]);
       const [promptText, setPromptText] = useState("");
       const [sendingAgent, setSendingAgent] = useState(false);
+      const chatMessagesEndRef = useRef(null);
 
       // modalType: null | 'activity' | 'meeting' | 'edit-activity' | 'edit-meeting' | 'join-activity' | 'join-meeting'
       const [modalType, setModalType] = useState(null);
@@ -392,6 +485,12 @@
       const [dbRef, setDbRef] = useState(null);
 
       const currentFamily = FAMILIES.find((f) => f.id === selectedFamilyId) || FAMILIES[0];
+
+      useEffect(() => {
+        if (activeTab === "agent" && chatMessagesEndRef.current) {
+          chatMessagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+        }
+      }, [messages, activeTab]);
 
       useEffect(() => {
         fetch("/api/config")
@@ -655,8 +754,9 @@
         setMessages(nextHistory);
         await persistDoc("agentMessages", userMsg.id, userMsg);
 
+        const ctx = combineContextFromHistory(messages, text, TODAY);
         let replyText = "";
-        let actionObj = { type: "ASK_CLARIFICATION" };
+        let actionObj = null;
 
         try {
           const res = await fetch("/api/agent", {
@@ -677,104 +777,65 @@
           }
         } catch (_) {}
 
-        if (!replyText) {
-          const lower = text.toLowerCase();
-          const isMultiDayMeeting = lower.includes("trobada") || lower.includes("cap de setmana") || lower.includes("dies");
-          const isSingleDayActivity = lower.includes("sopar") || lower.includes("dinar") || lower.includes("esmorzar") || lower.includes("activitat") || lower.includes("patinar") || lower.includes("passejada");
-          const foundDate = extractExplicitDate(text, TODAY);
-          const foundTime = extractExplicitTime(text);
-          const foundLoc = extractExplicitLocation(text);
+        const mergedTitle = extractCleanTitle(
+          (actionObj && actionObj.title) || ctx.title,
+          text,
+          ctx.isMultiDayMeeting ? "meeting" : "activity"
+        );
+        const mergedStartDate = (actionObj && actionObj.startDate) || ctx.startDate || "";
+        const mergedTime = (actionObj && actionObj.time) || ctx.time || "";
+        const mergedLocation = String((actionObj && actionObj.location) || ctx.location || "").trim();
+        const mergedDurationDays = ctx.isMultiDayMeeting
+          ? Math.max(2, Number((actionObj && actionObj.durationDays) || ctx.durationDays || 2))
+          : 1;
+        const mergedEndDate = mergedDurationDays > 1
+          ? ((actionObj && actionObj.endDate && actionObj.endDate > mergedStartDate) ? actionObj.endDate : ctx.endDate || "")
+          : mergedStartDate;
 
-          if (!isMultiDayMeeting && !isSingleDayActivity && !foundDate && !foundTime) {
-            actionObj = { type: "ASK_CLARIFICATION" };
-            replyText = "Per deixar-ho clar, indica'm quina activitat (un dia) o trobada (més d'un dia) vols fer, quin lloc serà, quan serà (dia i hora) i quina duració tindrà.";
+        const hasValidLocation = Boolean(mergedLocation);
+        const hasValidWhen = Boolean(mergedStartDate && mergedTime);
+        const hasValidDuration = mergedDurationDays === 1
+          ? Boolean(mergedTime)
+          : Boolean(mergedEndDate && mergedEndDate > mergedStartDate);
+
+        if (hasValidLocation && hasValidWhen && hasValidDuration) {
+          if (mergedDurationDays > 1) {
+            const newMeet = {
+              id: `meet-${Date.now()}`,
+              title: mergedTitle,
+              startDate: mergedStartDate,
+              endDate: mergedEndDate,
+              time: mergedTime,
+              location: mergedLocation,
+              attendees: { [currentFamily.name]: [...currentFamily.members] },
+              confirmed: false,
+              meals: []
+            };
+            setMeetings((prev) => [newMeet, ...prev]);
+            await persistDoc("meetings", newMeet.id, newMeet);
+            replyText = `Trobada afegida a Trobades: "${newMeet.title}" a ${newMeet.location}, del ${newMeet.startDate} al ${newMeet.endDate} a les ${newMeet.time}.`;
           } else {
-            const missing = [];
-            if (!foundLoc) missing.push("el lloc");
-            if (!foundDate || (!isMultiDayMeeting && !foundTime)) missing.push("quan serà (dia i hora)");
-            if (isMultiDayMeeting && (!actionObj.endDate || actionObj.endDate === foundDate)) {
-              missing.push("la duració en dies");
-            }
-
-            if (missing.length > 0) {
-              actionObj = {
-                type: "ASK_CLARIFICATION",
-                title: extractCleanTitle("", text, isMultiDayMeeting ? "meeting" : "activity"),
-                startDate: foundDate,
-                endDate: isMultiDayMeeting ? (actionObj.endDate || "") : foundDate,
-                time: foundTime,
-                location: foundLoc,
-                durationDays: isMultiDayMeeting ? Number(actionObj.durationDays || 0) : 1
-              };
-              replyText = `Per agendar-ho bé, indica'm: ${missing.join(", ")}.`;
-            } else if (isMultiDayMeeting) {
-              actionObj = {
-                type: "CREATE_MEETING",
-                title: extractCleanTitle("", text, "meeting"),
-                startDate: foundDate,
-                endDate: actionObj.endDate,
-                time: foundTime || "17:00",
-                location: foundLoc,
-                durationDays: Number(actionObj.durationDays || 2)
-              };
-              replyText = `Trobada registrada: "${actionObj.title}" a ${actionObj.location}, del ${actionObj.startDate} al ${actionObj.endDate}.`;
-            } else {
-              actionObj = {
-                type: "CREATE_ACTIVITY",
-                title: extractCleanTitle("", text, "activity"),
-                startDate: foundDate,
-                endDate: foundDate,
-                time: foundTime,
-                location: foundLoc,
-                durationDays: 1
-              };
-              replyText = `Activitat registrada: "${actionObj.title}" a ${actionObj.location}, el ${actionObj.startDate} a les ${actionObj.time} (1 dia).`;
-            }
+            const newAct = {
+              id: `act-${Date.now()}`,
+              title: mergedTitle,
+              startDate: mergedStartDate,
+              endDate: mergedStartDate,
+              time: mergedTime,
+              location: mergedLocation,
+              attendees: { [currentFamily.name]: [...currentFamily.members] },
+              confirmed: false
+            };
+            setActivities((prev) => [newAct, ...prev]);
+            await persistDoc("activities", newAct.id, newAct);
+            replyText = `Activitat afegida a Activitats: "${newAct.title}" el ${newAct.startDate} a les ${newAct.time} a ${newAct.location} (1 dia).`;
           }
-        }
-
-        const durationDays = Number(actionObj.durationDays || 1);
-        const hasValidLocation = Boolean(String(actionObj.location || "").trim());
-        const hasValidWhen = Boolean(actionObj.startDate && (durationDays > 1 || actionObj.time));
-        const hasValidDuration = durationDays === 1 ? Boolean(actionObj.time) : Boolean(actionObj.endDate && actionObj.endDate > actionObj.startDate);
-
-        if (actionObj.type === "CREATE_ACTIVITY" && hasValidLocation && hasValidWhen && hasValidDuration) {
-          const cleanName = extractCleanTitle(actionObj.title, text, "activity");
-          const newAct = {
-            id: `act-${Date.now()}`,
-            title: cleanName,
-            startDate: actionObj.startDate,
-            endDate: actionObj.startDate,
-            time: actionObj.time,
-            location: String(actionObj.location).trim(),
-            attendees: { [currentFamily.name]: [...currentFamily.members] },
-            confirmed: false
-          };
-          setActivities((prev) => [newAct, ...prev]);
-          await persistDoc("activities", newAct.id, newAct);
-        } else if (actionObj.type === "CREATE_MEETING" && durationDays > 1 && hasValidLocation && hasValidWhen && hasValidDuration) {
-          const cleanName = extractCleanTitle(actionObj.title, text, "meeting");
-          const newMeet = {
-            id: `meet-${Date.now()}`,
-            title: cleanName,
-            startDate: actionObj.startDate,
-            endDate: actionObj.endDate,
-            time: actionObj.time || "17:00",
-            location: String(actionObj.location).trim(),
-            attendees: { [currentFamily.name]: [...currentFamily.members] },
-            confirmed: false,
-            meals: []
-          };
-          setMeetings((prev) => [newMeet, ...prev]);
-          await persistDoc("meetings", newMeet.id, newMeet);
-        } else if (actionObj.type === "CREATE_ACTIVITY" || actionObj.type === "CREATE_MEETING") {
+        } else {
           const missing = [];
           if (!hasValidLocation) missing.push("el lloc");
-          if (!actionObj.startDate || !actionObj.time) missing.push("quan serà (dia i hora)");
-          if (actionObj.type === "CREATE_MEETING" && durationDays <= 1) {
-            missing.push("que sigui de més d'un dia amb data de fi");
-          }
-          replyText = `No ho he afegit encara perquè falta confirmar: ${missing.join(", ")}.`;
+          if (!mergedStartDate || !mergedTime) missing.push("quan serà (dia i hora)");
+          if (mergedDurationDays > 1 && !hasValidDuration) missing.push("la duració en dies");
+          if (!missing.length) missing.push("quan serà i el lloc");
+          replyText = `Per deixar-ho clar, indica'm: ${missing.join(", ")}.`;
         }
 
         const botMsg = { id: `b-${Date.now() + 1}`, sender: "bot", text: replyText, createdAt: Date.now() + 1 };
@@ -917,7 +978,8 @@
                 { className: "chat-messages" },
                 messages.map((m) =>
                   React.createElement("div", { key: m.id, className: `bubble ${m.sender}` }, m.text)
-                )
+                ),
+                React.createElement("div", { ref: chatMessagesEndRef })
               ),
               React.createElement(
                 "form",
