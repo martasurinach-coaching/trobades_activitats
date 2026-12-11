@@ -312,30 +312,63 @@
       return new Date() > cutoff;
     }
 
+    function isDateOrTimeOnlyText(raw) {
+      const s = String(raw || "").trim().toLowerCase();
+      if (!s) return true;
+      const withoutTemporal = s
+        .replace(/(avui|demà|dema|demà passat|dema passat|dilluns|dimarts|dimecres|dijous|divendres|dissabte|diumenge|a les|a la|les|hores|h)/gi, "")
+        .replace(/\d{1,2}(:\d{2})?/g, "")
+        .replace(/[.,;:/-]+/g, " ")
+        .trim();
+      return withoutTemporal.length === 0;
+    }
+
     function normalizeTitle(raw) {
       const s = String(raw || "")
         .replace(/^(crear|crea|proposar|proposo|fer|faig|afegir|afegeixo|organitzar|organitzo|planificar|planifico)\s+/i, "")
         .replace(/^(una\s+|un\s+|l'|la\s+|el\s+)?(activitat|actiiivbtat|trobada)(\s+(de|d'|a|per)\s+)?/i, "")
         .trim();
       const lower = s.toLowerCase();
-      if (lower.includes("patinat")) return "Patinatge";
+      if (!s || isDateOrTimeOnlyText(s)) return "";
+      if (lower.includes("patinat")) return "Patinar";
       if (lower.includes("sopar")) return "Sopar";
       if (lower.includes("dinar")) return "Dinar";
       if (lower.includes("esmorzar")) return "Esmorzar";
       if (lower.includes("berenar")) return "Berenar";
-      if (lower.includes("passejada")) return "Passejada";
-      if (!s || lower === "test") return "";
+      if (lower.includes("passejada")) return "Passejada entre vinyes";
+      if (lower === "activitat" || lower === "actiiivbtat") return "Activitat";
+      if (lower === "trobada") return "Trobada";
       return s.charAt(0).toUpperCase() + s.slice(1);
     }
 
     function extractExplicitLocation(text) {
-      const m = String(text || "").match(/(?:^|\s)(?:a|al|a la|a l'|en|a cal|a can)\s+([A-ZÀ-Úa-zà-ú]+(?:\s+(?:del|de la|de l'|d'|i)?\s*[A-ZÀ-Úa-zà-ú]+){0,3})/);
-      if (!m || !m[1]) return "";
-      const loc = m[1].trim().replace(/[.,;]+$/, "");
-      if (/^(demà|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous|les\s+\d|la\s+platja|la\s+muntanya|\d)/i.test(loc)) {
-        return "";
+      const cleaned = String(text || "")
+        .replace(/(a\s+les\s+\d{1,2}(?::\d{2})?|\d{1,2}(?::\d{2})?\s*(?:h|hores)?|demà|dema|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous)/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      const m = cleaned.match(/(?:^|\s)(?:a|al|a la|a l'|en|a cal|a can)\s+([A-ZÀ-Úa-zà-ú]+(?:\s+(?:del|de la|de l'|d'|i)?\s*[A-ZÀ-Úa-zà-ú]+){0,3})/);
+      if (m && m[1]) {
+        const loc = m[1].trim().replace(/[.,;]+$/, "");
+        if (!/^(les|la|el|els|les|un|una|dies|dia|hora|hores)$/i.test(loc)) {
+          return loc.charAt(0).toUpperCase() + loc.slice(1);
+        }
       }
-      return loc.charAt(0).toUpperCase() + loc.slice(1);
+
+      const trailingWord = cleaned.match(/(?:^|\s)([A-ZÀ-Úa-zà-ú]{3,}(?:\s+[A-ZÀ-Úa-zà-ú]{3,}){0,2})$/);
+      if (trailingWord && trailingWord[1]) {
+        const cand = trailingWord[1].trim().toLowerCase();
+        const stopWords = new Set([
+          "sopar", "dinar", "esmorzar", "berenar", "patinar", "patinatge",
+          "activitat", "actiiivbtat", "trobada", "dies", "dia", "hora", "hores",
+          "proposo", "crear", "fer", "afegir", "cap", "setmana"
+        ]);
+        if (!stopWords.has(cand)) {
+          return cand.charAt(0).toUpperCase() + cand.slice(1);
+        }
+      }
+
+      return "";
     }
 
     function extractExplicitTime(text) {
@@ -360,7 +393,11 @@
 
       const lower = String(text || "").toLowerCase();
       const base = new Date(baseDateStr + "T12:00:00");
-      if (lower.includes("demà")) {
+      if (lower.includes("demà passat") || lower.includes("dema passat")) {
+        const d = new Date(base.getTime() + 2 * 24 * 60 * 60 * 1000);
+        return d.toISOString().slice(0, 10);
+      }
+      if (lower.includes("demà") || lower.includes("dema")) {
         const d = new Date(base.getTime() + 24 * 60 * 60 * 1000);
         return d.toISOString().slice(0, 10);
       }
@@ -710,12 +747,12 @@
         const parsedLoc = extractExplicitLocation(text);
         const daysMatch = text.toLowerCase().match(/(\d+)\s+dies/);
 
-        const isExplicitNewActivityOrMeeting =
-          (intent.hasMultiDay || intent.hasActivityWord) &&
+        const isExplicitNewEvent =
           Boolean(parsedTitle) &&
-          (!draftPlan || (draftPlan.title && parsedTitle.toLowerCase() !== draftPlan.title.toLowerCase()));
+          (intent.hasMultiDay || intent.hasActivityWord) &&
+          (!draftPlan || !draftPlan.title || parsedTitle.toLowerCase() !== draftPlan.title.toLowerCase());
 
-        let baseDraft = isExplicitNewActivityOrMeeting
+        let baseDraft = isExplicitNewEvent
           ? {
               kind: intent.hasMultiDay ? "meeting" : "activity",
               title: parsedTitle,
@@ -735,7 +772,7 @@
               durationDays: draftPlan ? draftPlan.durationDays : (intent.hasMultiDay ? 2 : 1)
             };
 
-        if (parsedTitle && (!baseDraft.title || isExplicitNewActivityOrMeeting)) {
+        if (parsedTitle && (!baseDraft.title || isExplicitNewEvent)) {
           baseDraft.title = parsedTitle;
         }
         if (parsedDate) baseDraft.startDate = parsedDate;
@@ -753,14 +790,14 @@
           baseDraft.durationDays = 1;
         }
 
-        let llmReply = "";
         try {
           const res = await fetch("/api/agent", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               message: text,
-              history: isExplicitNewActivityOrMeeting ? [userMsg] : nextHistory,
+              history: isExplicitNewEvent ? [userMsg] : nextHistory,
+              activeDraft: isExplicitNewEvent ? null : baseDraft,
               activeFamily: currentFamily.name,
               families: FAMILIES,
               currentDate: TODAY
@@ -768,14 +805,11 @@
           });
           if (res.ok) {
             const data = await res.json();
-            llmReply = String(data.reply || "").trim();
             const act = data.action || {};
             if (act.type === "CREATE_MEETING") baseDraft.kind = "meeting";
             if (act.type === "CREATE_ACTIVITY") baseDraft.kind = "activity";
-            if (act.title && !isExplicitNewActivityOrMeeting) {
-              const tNorm = normalizeTitle(act.title);
-              if (tNorm) baseDraft.title = tNorm;
-            }
+            const llmTitle = normalizeTitle(act.title);
+            if (llmTitle && !isExplicitNewEvent) baseDraft.title = llmTitle;
             if (act.startDate && !baseDraft.startDate) baseDraft.startDate = act.startDate;
             if (act.time && !baseDraft.time) baseDraft.time = act.time;
             if (act.location && !baseDraft.location) baseDraft.location = String(act.location).trim();
@@ -837,9 +871,12 @@
           setDraftPlan(baseDraft);
           const tipusLabel = baseDraft.kind === "meeting" ? "trobada (més d'un dia)" : "activitat (1 dia)";
           const nomPart = baseDraft.title ? ` sobre "${baseDraft.title}" (${tipusLabel})` : "";
-          replyText = llmReply && llmReply.includes("?")
-            ? llmReply
-            : `Entès${nomPart}. Per deixar-ho ben planificat, indica'm ${missing.join(", ")}.`;
+          const dadesPart = [
+            baseDraft.location ? `lloc: ${baseDraft.location}` : "",
+            baseDraft.startDate ? `dia: ${baseDraft.startDate}` : "",
+            baseDraft.time ? `hora: ${baseDraft.time}` : ""
+          ].filter(Boolean).join(" · ");
+          replyText = `Entès${nomPart}${dadesPart ? ` (${dadesPart})` : ""}. Indica'm ${missing.join(", ")}.`;
         }
 
         const botMsg = { id: `b-${Date.now() + 1}`, sender: "bot", text: replyText, createdAt: Date.now() + 1 };
