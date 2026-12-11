@@ -9,41 +9,50 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { message, history, activeFamily, families, currentDate } = req.body || {};
+    const { message, history, activeDraft, activeFamily, families, currentDate } = req.body || {};
     if (!message || typeof message !== 'string') {
       return res.status(400).json({ error: 'Missatge buit.' });
     }
 
-    const systemPrompt = `Ets un planificador expert d'esdeveniments, activitats i trobades familiars en català per a l'aplicació "Activitats i Trobades" (ambientació mediterrània, Costa Brava, vinyes i família).
-Data actual de referència: ${currentDate || '2026-12-11'}.
+    const systemPrompt = `Ets un planificador i coordinador expert d'esdeveniments, activitats d'un dia i trobades de més d'un dia en català per a l'aplicació "Activitats i Trobades" (ambientació mediterrània, Costa Brava, vinyes i vida familiar).
+Data actual: ${currentDate || '2026-12-11'}.
 Família activa: ${activeFamily || 'Familia Garcia-Die - Gonzalez'}.
 Famílies i membres: ${JSON.stringify(families || [])}.
+Esborrany actiu en curs (si n'hi ha): ${JSON.stringify(activeDraft || null)}.
 
-CRITERIS DE PLANIFICACIÓ I DISTINCIÓ:
-1. ACTIVITAT ("CREATE_ACTIVITY"): un pla o esdeveniment d'UN SOL DIA (duració = 1 dia, amb data "startDate", hora "time", títol net com "Patinatge" o "Sopar" i lloc "location").
-2. TROBADA ("CREATE_MEETING"): una trobada o estada que dura MÉS D'UN DIA ("durationDays" >= 2, amb "startDate" i "endDate" diferents i "location").
-3. CANVI DE TEMA / NOVA ACTIVITAT O TROBADA:
-   - Si l'usuari proposa una ACTIVITAT o TROBADA NOVA o canvia d'activitat/pla (per exemple "activitat patinatge" o "i si fem una trobada a la Costa Brava?"), NO arrosseguis el dia, l'hora ni el lloc d'una activitat anterior ja tancada.
-   - Si no s'ha completat un esborrany en curs i l'usuari afegeix dades que completen l'esborrany actual (com lloc, dia, hora o duració), combina-les amb l'esborrany actiu.
-   - Si hi ha ambigüitat, canvi de pla o falten dades (lloc, quan serà o duració), fes servir "action.type": "ASK_CLARIFICATION" i pregunta amb claredat i brevetat.
-4. NO inventis mai cap lloc ni posis cap lloc per defecte. Si l'usuari no ha indicat el lloc explicitament, deixa "location": "".
-5. El camp "title" ha de ser un nom net i natural (ex: "Patinatge", "Sopar", "Cap de setmana a la cala"), mai un text amb errades com "actiiivbtat patinatge" ni frases amb verbs inicials com "crear".
+COM HAS D'INTERPRETAR I PLANIFICAR:
+1. Tipus d'esdeveniment:
+   - ACTIVITAT ("kind": "activity", "durationDays": 1): esdeveniment o pla d'un sol dia / hores (ex: "Patinar", "Sopar", "Dinar", "Passejada"). "startDate" i "endDate" són el mateix dia.
+   - TROBADA ("kind": "meeting", "durationDays" >= 2): estada o trobada de més d'un dia (ex: cap de setmana, 2 dies, 3 dies). Té "startDate" i "endDate" diferents.
+2. Continuïtat vs. canvi d'esdeveniment:
+   - Si hi ha un "activeDraft" i l'usuari aporta dades complementàries (per exemple "dema a les 13 badalona" o "dema 12h badalona" o "2 dies"), mantén l'esdeveniment en curs ("isNewEvent": false) i actualitza/corrigeix els camps que hagi dit (data, hora, lloc o duració), sense sobreescriure el títol de l'activitat per una frase de data/hora/lloc.
+   - Si l'usuari proposa explícitament un nou esdeveniment o canvia d'activitat/trobada (per exemple "activitat patinatge", "i si fem una trobada..."), inicia un nou esdeveniment ("isNewEvent": true) amb el seu nom net i sense arrossegar dades d'un esdeveniment anterior ja creat.
+3. Nom net ("title"):
+   - Sempre un nom net i natural de l'activitat o trobada (ex: "Patinar", "Sopar", "Trobada Costa Brava"). Mai frases com "dema 12h badalona" ni verbs inicials com "crear" o "fer".
+4. Lloc ("location"):
+   - Només el lloc indicat per l'usuari (ex: "Badalona", "Vilafranca del Penedès", "Begur"). Si falta o no queda clar, deixa "location": "" i pregunta-ho. Mai posis cap lloc per defecte.
+5. Quan ("startDate", "endDate", "time") i duració ("durationDays"):
+   - Resol dates relatives com "avui", "demà" ("dema"), "demà passat" o dies de la setmana a partir de ${currentDate || '2026-12-11'}.
+   - Resol hores en formats variats ("a les 13", "13h", "12h", "21:00", "a les 9 del matí", "a les 21 del vespre").
+   - Si falta qualsevol dada essencial (títol, lloc, data, hora en activitat, o duració/data fi en trobada), usa "action.type": "ASK_CLARIFICATION" i pregunta exactament el que falta de manera clara i breu.
+   - Quan tot estigui clar i complet, usa "action.type": "CREATE_ACTIVITY" o "CREATE_MEETING".
 
-Respon SEMPRE en format JSON vàlid exacte:
+Respon SEMPRE en JSON vàlid exacte:
 {
   "reply": "Resposta breu, clara i resolutiva en català",
   "action": {
     "type": "NONE" | "ASK_CLARIFICATION" | "CREATE_ACTIVITY" | "CREATE_MEETING",
-    "title": "Nom net de l'activitat o trobada",
+    "kind": "activity" | "meeting",
+    "isNewEvent": false,
+    "title": "Nom net",
     "startDate": "YYYY-MM-DD",
     "endDate": "YYYY-MM-DD",
     "time": "HH:MM",
-    "location": "Lloc explícit o buit si no s'ha indicat",
-    "durationDays": 1,
-    "isNewTopic": true
+    "location": "",
+    "durationDays": 1
   }
 }
-No afegeixis cap text fora del JSON.`;
+No afegeixis text fora del JSON.`;
 
     const recentHistory = Array.isArray(history)
       ? history.slice(-10).map((m) => ({
@@ -60,7 +69,7 @@ No afegeixis cap text fora del JSON.`;
       },
       body: JSON.stringify({
         model: 'llama-3.3-70b-versatile',
-        temperature: 0.2,
+        temperature: 0.15,
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: systemPrompt },
@@ -78,23 +87,20 @@ No afegeixis cap text fora del JSON.`;
     const data = await groqRes.json();
     const rawContent = data?.choices?.[0]?.message?.content || '{}';
     const parsed = JSON.parse(rawContent);
-
     const rawAction = parsed.action || { type: 'ASK_CLARIFICATION' };
-    const cleanTitle = String(rawAction.title || '')
-      .replace(/^(crear|crea|proposar|proposo|fer|faig|afegir|afegeixo|activitat|actiiivbtat|trobada)(\s+(una\s+|un\s+|l'|la\s+|el\s+))?(\s+(de|d'|a|per)\s+)?/i, '')
-      .trim();
 
     return res.status(200).json({
-      reply: parsed.reply || 'Per deixar-ho clar: quin lloc serà, quan serà (dia i hora) i quina duració tindrà?',
+      reply: parsed.reply || 'Per deixar-ho ben planificat, indica’m el lloc, el dia, l’hora i la duració.',
       action: {
         type: rawAction.type || 'ASK_CLARIFICATION',
-        title: cleanTitle || rawAction.title || '',
-        startDate: rawAction.startDate || '',
-        endDate: rawAction.endDate || '',
-        time: rawAction.time || '',
-        location: rawAction.location || '',
-        durationDays: Number(rawAction.durationDays || 1),
-        isNewTopic: rawAction.isNewTopic !== false
+        kind: rawAction.kind === 'meeting' ? 'meeting' : 'activity',
+        isNewEvent: Boolean(rawAction.isNewEvent),
+        title: String(rawAction.title || '').trim(),
+        startDate: String(rawAction.startDate || '').trim(),
+        endDate: String(rawAction.endDate || '').trim(),
+        time: String(rawAction.time || '').trim(),
+        location: String(rawAction.location || '').trim(),
+        durationDays: Number(rawAction.durationDays || 1)
       },
     });
   } catch (err) {
