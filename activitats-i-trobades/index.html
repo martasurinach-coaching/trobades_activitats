@@ -191,14 +191,16 @@
     const { useState, useEffect } = React;
 
     // Substitueix aquests valors pels del teu projecte de Firebase Console
-    const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyBRPANVxhKON2dyQ66E45JyuSNff8Dx4Jg",
-  authDomain: "trobades-8ce2b.firebaseapp.com",
-  projectId: "trobades-8ce2b",
-  storageBucket: "trobades-8ce2b.firebasestorage.app",
-  messagingSenderId: "192420130441",
-  appId: "1:192420130441:web:79fb64df818a5502d5a058"
-};
+  const [firebaseConfig, setFirebaseConfig] = useState(null);
+
+useEffect(() => {
+  fetch("/api/config")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((cfg) => {
+      if (cfg && cfg.apiKey) setFirebaseConfig(cfg);
+    })
+    .catch(() => {});
+}, []);
 
     const FAMILIES = [
       { id: "garcia-die-gonzalez", name: "Familia Garcia-Die - Gonzalez", members: ["Laura", "Ritxi", "Jan", "Abril"] },
