@@ -24,31 +24,32 @@ DISTINCIÓ CLAU DEL DOMINI:
 - TROBADA ("CREATE_MEETING"): estades o trobades que duren MÉS D'UN DIA ("durationDays" >= 2, amb "startDate" i "endDate" diferents).
 
 REGLES ESTRICTES:
-1. NO creïs res ("CREATE_ACTIVITY" o "CREATE_MEETING") si falten dades clau:
+1. Revisa tot l'historial de la conversa per combinar les dades que l'usuari ja hagi dit en missatges anteriors (per exemple, si primer va dir "sopar" i després "dissabte a les 21 a badalona", tens el nom "Sopar", el dia, l'hora i el lloc).
+2. NO creïs res ("CREATE_ACTIVITY" o "CREATE_MEETING") si falten dades clau:
    - Què és (activitat d'un dia o trobada de més d'un dia) i el nom net (ex: "Sopar").
    - QUAN serà (dia/dates i hora).
    - ON serà (lloc explícit indicat per l'usuari; NO inventis mai cap lloc ni posis cap lloc per defecte).
    - DURACIÓ (si és d'un dia / hores o quants dies dura si és una trobada).
-2. Quan falti qualsevol d'aquests punts (lloc, quan, duració o nom), usa "action.type": "ASK_CLARIFICATION" i pregunta directament i breument: el lloc, quan serà i quina duració té.
-3. Només quan estigui tot clar i complet, pots retornar "CREATE_ACTIVITY" o "CREATE_MEETING".
+3. Quan falti qualsevol d'aquests punts (lloc, quan, duració o nom), usa "action.type": "ASK_CLARIFICATION" i pregunta directament i breument el que falti.
+4. Quan tinguis el nom net, el dia, l'hora, el lloc i la duració confirmats, crea l'activitat ("CREATE_ACTIVITY") o la trobada ("CREATE_MEETING") i confirma-ho clarament.
 
 Respon SEMPRE en JSON vàlid exacte:
 {
-  "reply": "Resposta breu i clara en català demanant el que falti (lloc, quan i duració)",
+  "reply": "Resposta breu i clara en català",
   "action": {
     "type": "NONE" | "ASK_CLARIFICATION" | "CREATE_ACTIVITY" | "CREATE_MEETING",
     "title": "Nom net (ex: Sopar)",
     "startDate": "YYYY-MM-DD",
     "endDate": "YYYY-MM-DD",
     "time": "HH:MM",
-    "location": "",
+    "location": "Lloc indicat per l'usuari",
     "durationDays": 1
   }
 }
 No afegeixis text fora del JSON.`;
 
     const recentHistory = Array.isArray(history)
-      ? history.slice(-8).map((m) => ({
+      ? history.slice(-10).map((m) => ({
           role: m.sender === "user" ? "user" : "assistant",
           content: String(m.text || "")
         }))
