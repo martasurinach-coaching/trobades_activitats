@@ -2,7 +2,7 @@
 <html lang="ca">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#0b4f7a" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -28,6 +28,8 @@
       --text-main: #0c2d48;
       --text-muted: #4b6b82;
       --border-soft: #cde4f2;
+      --topbar-h: 64px;
+      --tabbar-h: 66px;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -46,8 +48,15 @@
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      padding-bottom: 92px;
+      padding-bottom: 84px;
       overflow-x: hidden;
+    }
+    .app-shell.agent-mode {
+      height: 100dvh;
+      min-height: 100dvh;
+      max-height: 100dvh;
+      overflow: hidden;
+      padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
     }
     .topbar {
       position: sticky;
@@ -56,9 +65,10 @@
       background: rgba(11, 79, 122, 0.97);
       backdrop-filter: blur(12px);
       color: #fff;
-      padding: calc(12px + env(safe-area-inset-top)) 12px 12px;
+      padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
       border-bottom: 1px solid rgba(255,255,255,0.16);
       width: 100%;
+      flex-shrink: 0;
     }
     .topbar-inner {
       display: flex;
@@ -143,13 +153,19 @@
       flex-shrink: 0;
     }
     .main-content {
-      flex: 1;
-      padding: 14px 12px 18px;
+      flex: 1 1 auto;
+      padding: 12px 12px 14px;
       display: flex;
       flex-direction: column;
       gap: 12px;
       width: 100%;
       min-width: 0;
+      min-height: 0;
+    }
+    .app-shell.agent-mode .main-content {
+      padding: 8px 10px 8px;
+      gap: 0;
+      overflow: hidden;
     }
     .card {
       background: var(--bg-card);
@@ -185,7 +201,15 @@
       cursor: pointer;
     }
     .chip.active { background: var(--sea-mid); color: #fff; border-color: var(--sea-mid); }
-    .chat-box { display: flex; flex-direction: column; gap: 10px; }
+    .chat-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1 1 auto;
+      min-height: 0;
+      height: 100%;
+      padding: 12px;
+    }
     .chat-header-row {
       display: flex;
       align-items: center;
@@ -193,15 +217,19 @@
       gap: 8px;
       padding-bottom: 8px;
       border-bottom: 1px solid var(--border-soft);
+      flex-shrink: 0;
     }
     .chat-messages {
-      min-height: 220px;
-      max-height: 46dvh;
+      flex: 1 1 auto;
+      min-height: 0;
+      max-height: none;
       overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
       display: flex;
       flex-direction: column;
       gap: 8px;
-      padding: 4px 2px;
+      padding: 6px 4px;
     }
     .bubble {
       max-width: 86%;
@@ -211,15 +239,20 @@
       line-height: 1.38;
       white-space: pre-line;
       word-break: break-word;
+      flex-shrink: 0;
     }
     .bubble.user { align-self: flex-end; background: var(--sea-mid); color: #fff; }
-    .bubble.bot { align-self: flex-start; background: #fff; border: 1px solid var(--border-soft); }
+    .bubble.bot { align-self: flex-start; background: #f4fafe; border: 1px solid var(--border-soft); }
     .chat-form {
       display: flex;
       gap: 8px;
-      margin-top: 6px;
+      margin-top: 2px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-soft);
       width: 100%;
       min-width: 0;
+      flex-shrink: 0;
+      background: var(--bg-card);
     }
     .input {
       width: 100%;
@@ -227,8 +260,8 @@
       flex: 1 1 auto;
       border: 1px solid var(--border-soft);
       border-radius: 11px;
-      padding: 9px 11px;
-      font-size: 0.9rem;
+      padding: 10px 12px;
+      font-size: 0.92rem;
       background: #fff;
       color: var(--text-main);
     }
@@ -240,6 +273,7 @@
       margin: 0 auto;
       width: 100%;
       max-width: 540px;
+      min-height: var(--tabbar-h);
       background: rgba(255, 255, 255, 0.98);
       backdrop-filter: blur(14px);
       border-top: 1px solid var(--border-soft);
@@ -298,7 +332,12 @@
     @media (min-width: 768px) {
       .app-shell {
         max-width: 100%;
-        padding-bottom: 96px;
+        padding-bottom: 92px;
+      }
+      .app-shell.agent-mode {
+        height: 100dvh;
+        max-height: 100dvh;
+        padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
       }
       .topbar {
         padding: 12px 28px;
@@ -314,15 +353,18 @@
       .main-content {
         max-width: 980px;
         margin: 0 auto;
-        padding: 24px 28px 32px;
+        padding: 20px 28px 28px;
         gap: 16px;
       }
+      .app-shell.agent-mode .main-content {
+        padding: 14px 28px 12px;
+      }
       .chat-box {
-        padding: 20px;
+        padding: 18px 20px;
       }
       .chat-messages {
-        min-height: 360px;
-        max-height: 58dvh;
+        min-height: 0;
+        max-height: none;
       }
       .family-select {
         width: auto;
@@ -546,6 +588,7 @@
       const [sendingAgent, setSendingAgent] = useState(false);
       const [notifyingId, setNotifyingId] = useState(null);
       const [notifyToast, setNotifyToast] = useState("");
+      const chatMessagesRef = useRef(null);
       const chatMessagesEndRef = useRef(null);
 
       const [modalType, setModalType] = useState(null);
@@ -563,11 +606,37 @@
 
       const currentFamily = FAMILIES.find((f) => f.id === selectedFamilyId) || FAMILIES[0];
 
+      const scrollChatToBottom = () => {
+        if (chatMessagesRef.current) {
+          chatMessagesRef.current.scrollTop = chatMessagesRef.current.scrollHeight;
+        }
+        if (chatMessagesEndRef.current) {
+          chatMessagesEndRef.current.scrollIntoView({ behavior: "auto", block: "end" });
+        }
+      };
+
       useEffect(() => {
-        if (activeTab === "agent" && chatMessagesEndRef.current) {
-          chatMessagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+        if (activeTab === "agent") {
+          const raf = requestAnimationFrame(scrollChatToBottom);
+          const timer = setTimeout(scrollChatToBottom, 80);
+          return () => {
+            cancelAnimationFrame(raf);
+            clearTimeout(timer);
+          };
         }
       }, [messages, activeTab]);
+
+      useEffect(() => {
+        const vv = window.visualViewport;
+        if (!vv) return;
+        const onViewportResize = () => {
+          if (activeTab === "agent") {
+            scrollChatToBottom();
+          }
+        };
+        vv.addEventListener("resize", onViewportResize);
+        return () => vv.removeEventListener("resize", onViewportResize);
+      }, [activeTab]);
 
       useEffect(() => {
         fetch("/api/config")
@@ -865,6 +934,7 @@
         const userMsg = { id: `u-${Date.now()}`, sender: "user", text, createdAt: Date.now() };
         const nextHistory = [...messages, userMsg];
         setMessages(nextHistory);
+        requestAnimationFrame(scrollChatToBottom);
         await persistMessage(userMsg);
 
         const dateInfo = extractDateRange(text, TODAY);
@@ -1081,7 +1151,7 @@
 
       return React.createElement(
         "div",
-        { className: "app-shell" },
+        { className: `app-shell ${activeTab === "agent" ? "agent-mode" : ""}` },
         React.createElement(
           "header",
           { className: "topbar" },
@@ -1147,7 +1217,7 @@
               ),
               React.createElement(
                 "div",
-                { className: "chat-messages" },
+                { className: "chat-messages", ref: chatMessagesRef },
                 messages.map((m) =>
                   React.createElement("div", { key: m.id, className: `bubble ${m.sender}` }, m.text)
                 ),
