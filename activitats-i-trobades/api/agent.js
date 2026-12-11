@@ -9,29 +9,50 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { message, activeFamily, families, currentDate } = req.body || {};
+    const { message, history, activeFamily, families, currentDate } = req.body || {};
     if (!message || typeof message !== 'string') {
       return res.status(400).json({ error: 'Missatge buit.' });
     }
 
-    const systemPrompt = `Ets l'assistent de planificació d'una app familiar en català anomenada "Activitats i Trobades" (ambientació mediterrània, Costa Brava, vinyes i Vilafranca del Penedès).
+    const systemPrompt = `Ets l'assistent de planificació d'una app familiar en català anomenada "Activitats i Trobades".
 Data de referència: ${currentDate || '2026-12-11'}.
 Família activa: ${activeFamily || 'Familia Garcia-Die - Gonzalez'}.
 Famílies i membres: ${JSON.stringify(families || [])}.
 
-Quan l'usuari escrigui disponibilitat (ex: "puc de divendres a dissabte a Vilafranca") o proposi una activitat o trobada, respon SEMPRE en format JSON vàlid exacte amb aquesta estructura:
+DISTINCIÓ CLAU DEL DOMINI:
+- ACTIVITAT ("CREATE_ACTIVITY"): plans d'un sol dia o d'hores (ex: "Sopar", "Patinar", "Passejada entre vinyes"). "startDate" i "endDate" coincideixen (mateix dia) i "durationDays" és 1.
+- TROBADA ("CREATE_MEETING"): estades o trobades que duren MÉS D'UN DIA ("durationDays" >= 2, amb "startDate" i "endDate" diferents).
+
+REGLES ESTRICTES:
+1. NO creïs res ("CREATE_ACTIVITY" o "CREATE_MEETING") si falten dades clau:
+   - Què és (activitat d'un dia o trobada de més d'un dia) i el nom net (ex: "Sopar").
+   - QUAN serà (dia/dates i hora).
+   - ON serà (lloc explícit indicat per l'usuari; NO inventis mai cap lloc ni posis cap lloc per defecte).
+   - DURACIÓ (si és d'un dia / hores o quants dies dura si és una trobada).
+2. Quan falti qualsevol d'aquests punts (lloc, quan, duració o nom), usa "action.type": "ASK_CLARIFICATION" i pregunta directament i breument: el lloc, quan serà i quina duració té.
+3. Només quan estigui tot clar i complet, pots retornar "CREATE_ACTIVITY" o "CREATE_MEETING".
+
+Respon SEMPRE en JSON vàlid exacte:
 {
-  "reply": "Resposta breu, propera i alegre en català",
+  "reply": "Resposta breu i clara en català demanant el que falti (lloc, quan i duració)",
   "action": {
-    "type": "NONE" | "CREATE_ACTIVITY" | "CREATE_MEETING",
-    "title": "Títol curt",
+    "type": "NONE" | "ASK_CLARIFICATION" | "CREATE_ACTIVITY" | "CREATE_MEETING",
+    "title": "Nom net (ex: Sopar)",
     "startDate": "YYYY-MM-DD",
     "endDate": "YYYY-MM-DD",
     "time": "HH:MM",
-    "location": "Vilafranca del Penedès"
+    "location": "",
+    "durationDays": 1
   }
 }
 No afegeixis text fora del JSON.`;
+
+    const recentHistory = Array.isArray(history)
+      ? history.slice(-8).map((m) => ({
+          role: m.sender === "user" ? "user" : "assistant",
+          content: String(m.text || "")
+        }))
+      : [];
 
     const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -41,10 +62,11 @@ No afegeixis text fora del JSON.`;
       },
       body: JSON.stringify({
         model: 'llama-3.3-70b-versatile',
-        temperature: 0.3,
+        temperature: 0.2,
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: systemPrompt },
+          ...recentHistory,
           { role: 'user', content: message.trim() },
         ],
       }),
@@ -59,9 +81,22 @@ No afegeixis text fora del JSON.`;
     const rawContent = data?.choices?.[0]?.message?.content || '{}';
     const parsed = JSON.parse(rawContent);
 
+    const rawAction = parsed.action || { type: 'ASK_CLARIFICATION' };
+    const cleanTitle = String(rawAction.title || '')
+      .replace(/^(crear|crea|proposar|proposo|fer|faig|afegir|afegeixo)\s+(una\s+|un\s+|l'|la\s+|el\s+)?(activitat|trobada)(\s+(de|d'|a|per)\s+)?/i, '')
+      .trim();
+
     return res.status(200).json({
-      reply: parsed.reply || 'Entès! Ho he revisat.',
-      action: parsed.action || { type: 'NONE' },
+      reply: parsed.reply || 'Per deixar-ho clar: quin lloc serà, quan serà (dia i hora) i quina duració tindrà?',
+      action: {
+        type: rawAction.type || 'ASK_CLARIFICATION',
+        title: cleanTitle || rawAction.title || '',
+        startDate: rawAction.startDate || '',
+        endDate: rawAction.endDate || '',
+        time: rawAction.time || '',
+        location: rawAction.location || '',
+        durationDays: Number(rawAction.durationDays || 1)
+      },
     });
   } catch (err) {
     return res.status(500).json({ error: 'Error intern de l’agent', details: String(err) });
