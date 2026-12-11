@@ -44,7 +44,7 @@
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-      padding-bottom: 92px;
+      padding-bottom: 96px;
     }
     .topbar {
       position: sticky;
@@ -204,6 +204,7 @@
       grid-template-columns: repeat(4, 1fr);
       padding: 8px 6px calc(10px + env(safe-area-inset-bottom));
       z-index: 30;
+      box-shadow: 0 -4px 16px rgba(11, 79, 122, 0.08);
     }
     .tab-btn {
       background: transparent;
@@ -246,7 +247,7 @@
     @media (min-width: 768px) {
       .app-shell {
         max-width: 100%;
-        padding-bottom: 36px;
+        padding-bottom: 96px;
       }
       .topbar {
         padding: 12px 28px;
@@ -258,9 +259,6 @@
       }
       .desktop-nav {
         display: flex;
-      }
-      .tabbar {
-        display: none;
       }
       .main-content {
         max-width: 980px;
