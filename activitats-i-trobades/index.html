@@ -30,51 +30,78 @@
       --border-soft: #cde4f2;
     }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
+      padding: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: linear-gradient(180deg, #dff1fb 0%, #eef7fc 45%, #f3f9f5 100%);
       color: var(--text-main);
-      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
     }
     .app-shell {
       width: 100%;
       max-width: 540px;
       margin: 0 auto;
-      min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      padding-bottom: 96px;
+      padding-bottom: 92px;
+      overflow-x: hidden;
     }
     .topbar {
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(11, 79, 122, 0.96);
+      background: rgba(11, 79, 122, 0.97);
       backdrop-filter: blur(12px);
       color: #fff;
-      padding: 12px 16px;
+      padding: calc(12px + env(safe-area-inset-top)) 12px 12px;
       border-bottom: 1px solid rgba(255,255,255,0.16);
+      width: 100%;
     }
     .topbar-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
     }
     .brand-row {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 auto;
     }
     .brand-logo {
-      width: 36px;
-      height: 36px;
+      width: 34px;
+      height: 34px;
       border-radius: 10px;
       flex-shrink: 0;
     }
-    .brand-title { font-size: 1.08rem; font-weight: 700; margin: 0; white-space: nowrap; }
-    .brand-sub { font-size: 0.75rem; opacity: 0.88; margin-top: 2px; }
+    .brand-text {
+      min-width: 0;
+      flex: 1;
+    }
+    .brand-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      margin: 0;
+      line-height: 1.2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .brand-sub {
+      font-size: 0.72rem;
+      opacity: 0.88;
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .desktop-nav {
       display: none;
       align-items: center;
@@ -108,19 +135,21 @@
       color: var(--text-main);
       border: none;
       border-radius: 10px;
-      padding: 7px 10px;
-      font-size: 0.82rem;
+      padding: 7px 8px;
+      font-size: 0.78rem;
       font-weight: 600;
-      min-width: 170px;
-      max-width: 240px;
+      width: 148px;
+      max-width: 44vw;
+      flex-shrink: 0;
     }
     .main-content {
       flex: 1;
-      padding: 14px 14px 18px;
+      padding: 14px 12px 18px;
       display: flex;
       flex-direction: column;
       gap: 12px;
       width: 100%;
+      min-width: 0;
     }
     .card {
       background: var(--bg-card);
@@ -128,14 +157,17 @@
       border-radius: 16px;
       padding: 14px;
       box-shadow: 0 4px 16px rgba(11, 79, 122, 0.06);
+      width: 100%;
+      min-width: 0;
     }
     .btn {
       border: none;
       border-radius: 11px;
-      padding: 9px 14px;
+      padding: 9px 12px;
       font-weight: 600;
-      font-size: 0.86rem;
+      font-size: 0.84rem;
       cursor: pointer;
+      flex-shrink: 0;
     }
     .btn-primary { background: var(--sea-mid); color: #fff; }
     .btn-vine { background: var(--vine-accent); color: #fff; }
@@ -159,11 +191,12 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding-bottom: 6px;
+      padding-bottom: 8px;
       border-bottom: 1px solid var(--border-soft);
     }
     .chat-messages {
-      max-height: 52vh;
+      min-height: 220px;
+      max-height: 46dvh;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -171,18 +204,27 @@
       padding: 4px 2px;
     }
     .bubble {
-      max-width: 84%;
+      max-width: 86%;
       padding: 10px 13px;
       border-radius: 14px;
       font-size: 0.9rem;
       line-height: 1.38;
       white-space: pre-line;
+      word-break: break-word;
     }
     .bubble.user { align-self: flex-end; background: var(--sea-mid); color: #fff; }
     .bubble.bot { align-self: flex-start; background: #fff; border: 1px solid var(--border-soft); }
-    .chat-form { display: flex; gap: 8px; margin-top: 6px; }
+    .chat-form {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+      width: 100%;
+      min-width: 0;
+    }
     .input {
       width: 100%;
+      min-width: 0;
+      flex: 1 1 auto;
       border: 1px solid var(--border-soft);
       border-radius: 11px;
       padding: 9px 11px;
@@ -192,19 +234,20 @@
     }
     .tabbar {
       position: fixed;
-      left: 50%;
+      left: 0;
+      right: 0;
       bottom: 0;
-      transform: translateX(-50%);
+      margin: 0 auto;
       width: 100%;
       max-width: 540px;
-      background: rgba(255, 255, 255, 0.96);
+      background: rgba(255, 255, 255, 0.98);
       backdrop-filter: blur(14px);
       border-top: 1px solid var(--border-soft);
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      padding: 8px 6px calc(10px + env(safe-area-inset-bottom));
-      z-index: 30;
-      box-shadow: 0 -4px 16px rgba(11, 79, 122, 0.08);
+      padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+      z-index: 40;
+      box-shadow: 0 -4px 16px rgba(11, 79, 122, 0.1);
     }
     .tab-btn {
       background: transparent;
@@ -212,13 +255,21 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
-      font-size: 0.7rem;
+      justify-content: center;
+      gap: 2px;
+      font-size: 0.66rem;
       font-weight: 600;
       color: var(--text-muted);
       cursor: pointer;
-      padding: 4px 2px;
+      padding: 5px 2px;
       border-radius: 10px;
+      min-width: 0;
+    }
+    .tab-btn span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
     }
     .tab-btn.active { color: var(--sea-deep); background: #e4f3fc; }
     .modal-backdrop {
@@ -236,7 +287,7 @@
       border-radius: 18px;
       width: 100%;
       max-width: 480px;
-      max-height: 86vh;
+      max-height: 86dvh;
       overflow-y: auto;
       padding: 18px;
       display: flex;
@@ -271,9 +322,10 @@
       }
       .chat-messages {
         min-height: 360px;
-        max-height: 58vh;
+        max-height: 58dvh;
       }
       .family-select {
+        width: auto;
         max-width: 260px;
       }
     }
@@ -968,7 +1020,7 @@
       if (!hasChosenFamily) {
         return React.createElement(
           "div",
-          { className: "app-shell", style: { paddingBottom: 24 } },
+          { className: "app-shell" },
           React.createElement(
             "div",
             { className: "topbar" },
@@ -981,7 +1033,7 @@
                 React.createElement("img", { src: "/icon.svg", alt: "Logo Activitats i Trobades", className: "brand-logo" }),
                 React.createElement(
                   "div",
-                  null,
+                  { className: "brand-text" },
                   React.createElement("h1", { className: "brand-title" }, "Activitats i Trobades"),
                   React.createElement("div", { className: "brand-sub" }, "Mediterrani · Costa Brava · Vinyes i família")
                 )
@@ -998,7 +1050,7 @@
               React.createElement("p", { style: { margin: "0 0 14px", fontSize: "0.86rem", color: "var(--text-muted)" } }, "Accés directe sense contrasenya per coordinar-vos."),
               React.createElement(
                 "div",
-                { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10 } },
+                { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 } },
                 FAMILIES.map((fam) =>
                   React.createElement(
                     "button",
@@ -1042,7 +1094,7 @@
               React.createElement("img", { src: "/icon.svg", alt: "Logo Activitats i Trobades", className: "brand-logo" }),
               React.createElement(
                 "div",
-                null,
+                { className: "brand-text" },
                 React.createElement("h1", { className: "brand-title" }, "Activitats i Trobades"),
                 React.createElement("div", { className: "brand-sub" }, currentFamily.members.join(" · "))
               )
@@ -1106,7 +1158,7 @@
                 { className: "chat-form", onSubmit: handleSendAgent },
                 React.createElement("input", {
                   className: "input",
-                  placeholder: "Indica lloc, dates/hora, duració o afegir àpats...",
+                  placeholder: "Indica lloc, dates/hora o afegir àpats...",
                   value: promptText,
                   onChange: (e) => setPromptText(e.target.value)
                 }),
@@ -1120,8 +1172,8 @@
               null,
               React.createElement(
                 "div",
-                { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
-                React.createElement("h2", { style: { margin: 0, fontSize: "1.08rem" } }, "Activitats i Trobades"),
+                { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
+                React.createElement("h2", { style: { margin: 0, fontSize: "1.05rem" } }, "Activitats i Trobades"),
                 React.createElement("button", { className: "btn btn-primary", onClick: openCreateModal }, "+ Afegir")
               ),
               notifyToast && React.createElement("div", { className: "card", style: { background: "#e8f6ef", borderColor: "#9ad4ba", color: "#14532d", fontSize: "0.85rem", fontWeight: 600 } }, notifyToast),
@@ -1158,7 +1210,7 @@
             React.createElement(
               React.Fragment,
               null,
-              React.createElement("h2", { style: { margin: 0, fontSize: "1.08rem" } }, "Matches per confirmar"),
+              React.createElement("h2", { style: { margin: 0, fontSize: "1.05rem" } }, "Matches per confirmar"),
               events.map((ev) =>
                 React.createElement(
                   "div",
@@ -1184,7 +1236,7 @@
             React.createElement(
               React.Fragment,
               null,
-              React.createElement("h2", { style: { margin: 0, fontSize: "1.08rem" } }, "Àpats"),
+              React.createElement("h2", { style: { margin: 0, fontSize: "1.05rem" } }, "Àpats"),
               mealEvents.length === 0
                 ? React.createElement("div", { className: "card" }, "Encara no hi ha àpats activats ni trobades confirmades.")
                 : mealEvents.map((ev) =>
