@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b4f7a" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
   <title>Activitats i Trobades</title>
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -57,6 +61,17 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      flex-shrink: 0;
     }
     .brand-title { font-size: 1.08rem; font-weight: 700; margin: 0; white-space: nowrap; }
     .brand-sub { font-size: 0.75rem; opacity: 0.88; margin-top: 2px; }
@@ -334,6 +349,7 @@
       const [promptText, setPromptText] = useState("");
       const [sendingAgent, setSendingAgent] = useState(false);
 
+      // modalType: null | 'activity' | 'meeting' | 'edit-activity' | 'edit-meeting' | 'join-activity' | 'join-meeting'
       const [modalType, setModalType] = useState(null);
       const [targetItem, setTargetItem] = useState(null);
       const [formTitle, setFormTitle] = useState("");
@@ -398,6 +414,7 @@
       };
 
       const openCreateModal = (type) => {
+        setTargetItem(null);
         setModalType(type);
         setFormTitle("");
         setFormStartDate(TODAY);
@@ -405,6 +422,18 @@
         setFormTime("11:00");
         setFormLocation("Vilafranca del Penedès");
         setPickedMembers([...currentFamily.members]);
+      };
+
+      const openEditModal = (kind, item) => {
+        setTargetItem(item);
+        setModalType(kind === "activity" ? "edit-activity" : "edit-meeting");
+        setFormTitle(item.title || "");
+        setFormStartDate(item.startDate || TODAY);
+        setFormEndDate(item.endDate || item.startDate || TODAY);
+        setFormTime(item.time || "11:00");
+        setFormLocation(item.location || "Vilafranca del Penedès");
+        const existing = item.attendees?.[currentFamily.name];
+        setPickedMembers(Array.isArray(existing) ? [...existing] : []);
       };
 
       const openJoinModal = (type, item) => {
@@ -449,6 +478,46 @@
           await persistDoc("meetings", id, item);
         }
         setModalType(null);
+      };
+
+      const handleSaveEditItem = async (e) => {
+        e.preventDefault();
+        if (!targetItem || !formTitle.trim()) return;
+
+        const nextAttendees = { ...(targetItem.attendees || {}) };
+        if (pickedMembers.length > 0) {
+          nextAttendees[currentFamily.name] = pickedMembers;
+        } else {
+          delete nextAttendees[currentFamily.name];
+        }
+
+        if (modalType === "edit-activity") {
+          const updatedItem = {
+            ...targetItem,
+            title: formTitle.trim(),
+            startDate: formStartDate,
+            endDate: formEndDate || formStartDate,
+            time: formTime,
+            location: formLocation.trim() || "Vilafranca del Penedès",
+            attendees: nextAttendees
+          };
+          setActivities((prev) => prev.map((a) => (a.id === targetItem.id ? updatedItem : a)));
+          await persistDoc("activities", updatedItem.id, updatedItem);
+        } else if (modalType === "edit-meeting") {
+          const updatedItem = {
+            ...targetItem,
+            title: formTitle.trim(),
+            startDate: formStartDate,
+            endDate: formEndDate || formStartDate,
+            time: formTime,
+            location: formLocation.trim() || "Vilafranca del Penedès",
+            attendees: nextAttendees
+          };
+          setMeetings((prev) => prev.map((m) => (m.id === targetItem.id ? updatedItem : m)));
+          await persistDoc("meetings", updatedItem.id, updatedItem);
+        }
+        setModalType(null);
+        setTargetItem(null);
       };
 
       const handleSaveJoin = async (e) => {
@@ -643,9 +712,14 @@
               { className: "topbar-inner" },
               React.createElement(
                 "div",
-                null,
-                React.createElement("h1", { className: "brand-title" }, "Activitats i Trobades"),
-                React.createElement("div", { className: "brand-sub" }, "Mediterrani · Costa Brava · Vinyes i Vilafranca")
+                { className: "brand-row" },
+                React.createElement("img", { src: "/icon.svg", alt: "Logo Activitats i Trobades", className: "brand-logo" }),
+                React.createElement(
+                  "div",
+                  null,
+                  React.createElement("h1", { className: "brand-title" }, "Activitats i Trobades"),
+                  React.createElement("div", { className: "brand-sub" }, "Mediterrani · Costa Brava · Vinyes i Vilafranca")
+                )
               )
             )
           ),
@@ -687,6 +761,7 @@
       }
 
       const confirmedMeetings = meetings.filter((m) => m.confirmed);
+      const isCreateOrEdit = modalType === "activity" || modalType === "meeting" || modalType === "edit-activity" || modalType === "edit-meeting";
 
       return React.createElement(
         "div",
@@ -699,9 +774,14 @@
             { className: "topbar-inner" },
             React.createElement(
               "div",
-              null,
-              React.createElement("h1", { className: "brand-title" }, "Activitats i Trobades"),
-              React.createElement("div", { className: "brand-sub" }, currentFamily.members.join(" · "))
+              { className: "brand-row" },
+              React.createElement("img", { src: "/icon.svg", alt: "Logo Activitats i Trobades", className: "brand-logo" }),
+              React.createElement(
+                "div",
+                null,
+                React.createElement("h1", { className: "brand-title" }, "Activitats i Trobades"),
+                React.createElement("div", { className: "brand-sub" }, currentFamily.members.join(" · "))
+              )
             ),
             React.createElement(
               "nav",
@@ -780,8 +860,9 @@
                   ),
                   React.createElement(
                     "div",
-                    { style: { display: "flex", gap: 8, marginTop: 10 } },
+                    { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 } },
                     React.createElement("button", { className: "btn btn-soft", onClick: () => openJoinModal("join-activity", act) }, "Apuntar-me"),
+                    React.createElement("button", { className: "btn btn-soft", onClick: () => openEditModal("activity", act) }, "Modifica"),
                     React.createElement("button", { className: "btn btn-danger", onClick: () => handleDeleteItem("activity", act.id) }, "Elimina")
                   )
                 )
@@ -809,8 +890,9 @@
                   ),
                   React.createElement(
                     "div",
-                    { style: { display: "flex", gap: 8, marginTop: 10 } },
+                    { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 } },
                     React.createElement("button", { className: "btn btn-soft", onClick: () => openJoinModal("join-meeting", meet) }, "Apuntar-me"),
+                    React.createElement("button", { className: "btn btn-soft", onClick: () => openEditModal("meeting", meet) }, "Modifica"),
                     React.createElement("button", { className: "btn btn-danger", onClick: () => handleDeleteItem("meeting", meet.id) }, "Elimina")
                   )
                 )
@@ -830,12 +912,13 @@
                   React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } }, `Famílies apuntades: ${Object.keys(meet.attendees || {}).join(" · ") || "Cap"}`),
                   React.createElement(
                     "div",
-                    { style: { display: "flex", gap: 8 } },
+                    { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
                     React.createElement(
                       "button",
                       { className: "btn btn-vine", onClick: () => handleConfirmInMatches("meeting", meet.id) },
                       meet.confirmed ? "Confirmada ✓" : "Confirmar trobada"
                     ),
+                    React.createElement("button", { className: "btn btn-soft", onClick: () => openEditModal("meeting", meet) }, "Modifica"),
                     React.createElement("button", { className: "btn btn-danger", onClick: () => handleDeleteItem("meeting", meet.id) }, "Elimina")
                   )
                 )
@@ -848,12 +931,13 @@
                   React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } }, `Famílies apuntades: ${Object.keys(act.attendees || {}).join(" · ") || "Cap"}`),
                   React.createElement(
                     "div",
-                    { style: { display: "flex", gap: 8 } },
+                    { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
                     React.createElement(
                       "button",
                       { className: "btn btn-vine", onClick: () => handleConfirmInMatches("activity", act.id) },
                       act.confirmed ? "Confirmada ✓" : "Confirmar activitat"
                     ),
+                    React.createElement("button", { className: "btn btn-soft", onClick: () => openEditModal("activity", act) }, "Modifica"),
                     React.createElement("button", { className: "btn btn-danger", onClick: () => handleDeleteItem("activity", act.id) }, "Elimina")
                   )
                 )
@@ -927,12 +1011,19 @@
                   ? "Nova activitat"
                   : modalType === "meeting"
                   ? "Nova trobada"
+                  : modalType === "edit-activity"
+                  ? "Modifica activitat"
+                  : modalType === "edit-meeting"
+                  ? "Modifica trobada"
                   : `Membres de ${currentFamily.name}`
               ),
-              (modalType === "activity" || modalType === "meeting") &&
+              isCreateOrEdit &&
                 React.createElement(
                   "form",
-                  { onSubmit: handleSaveNewItem, style: { display: "flex", flexDirection: "column", gap: 8 } },
+                  {
+                    onSubmit: (modalType === "edit-activity" || modalType === "edit-meeting") ? handleSaveEditItem : handleSaveNewItem,
+                    style: { display: "flex", flexDirection: "column", gap: 8 }
+                  },
                   React.createElement("input", {
                     className: "input",
                     placeholder: "Títol",
