@@ -823,44 +823,44 @@
         setTargetItem(null);
       };
 
-      const buildCleanWhatsAppMessage = (ev, senderFamilyName) => {
-        const isMeeting = ev.kind === "meeting";
-        const typeLabel = isMeeting ? "Trobada" : "Activitat";
-        const cleanTitle = String(ev.title || typeLabel).trim();
-        const cleanLocation = String(ev.location || "")
-          .replace(/\b(sopar|dinar|esmorzar|berenar|patinar|activitat|trobada)\b/gi, "")
-          .trim();
+     const buildCleanWhatsAppMessage = (ev, senderFamilyName) => {
+  const isMeeting = ev.kind === "meeting";
+  const typeLabel = isMeeting ? "Trobada" : "Activitat";
+  const cleanTitle = String(ev.title || typeLabel).trim();
+  const cleanLocation = String(ev.location || "")
+    .replace(/\b(sopar|dinar|esmorzar|berenar|patinar|nada|nadar|activitat|trobada)\b/gi, "")
+    .trim();
 
-        const dateSection =
-          isMeeting && ev.endDate && ev.endDate !== ev.startDate
-            ? `\uD83D\uDCC5 *Dates:* del ${ev.startDate} al ${ev.endDate}`
-            : [
-                ev.startDate ? `\uD83D\uDCC5 *Data:* ${ev.startDate}` : "",
-                !isMeeting && ev.time ? `\uD83D\uDD52 *Hora:* ${ev.time}` : ""
-              ]
-                .filter(Boolean)
-                .join("\n");
+  const dateSection =
+    isMeeting && ev.endDate && ev.endDate !== ev.startDate
+      ? `\uD83D\uDCC5 *Dates:* del ${ev.startDate} al ${ev.endDate}`
+      : [
+          ev.startDate ? `\uD83D\uDCC5 *Data:* ${ev.startDate}` : "",
+          !isMeeting && ev.time ? `\uD83D\uDD52 *Hora:* ${ev.time}` : ""
+        ]
+          .filter(Boolean)
+          .join("\n");
 
-        const attendeeGroups = Object.entries(ev.attendees || {})
-          .filter(([, mems]) => Array.isArray(mems) && mems.length > 0)
-          .map(([fam, mems]) => `  \u2022 *${fam}:* ${mems.join(", ")}`);
+  const attendeeGroups = Object.entries(ev.attendees || {})
+    .filter(([, mems]) => Array.isArray(mems) && mems.length > 0)
+    .map(([fam, mems]) => `  \u2022 *${fam}:* ${mems.join(", ")}`);
 
-        const lines = [
-          `\uD83C\uDF0A *ACTIVITATS I TROBADES*`,
-          `\u2728 *${typeLabel}: ${cleanTitle}*`,
-          `--------------------`,
-          dateSection,
-          cleanLocation ? `\uD83D\uDCCD *Lloc:* ${cleanLocation}` : "",
-          senderFamilyName
-            ? `\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67\u200D\uD83D\uDC66 *Organitza:* ${senderFamilyName}`
-            : "",
-          attendeeGroups.length > 0
-            ? `\n\u2705 *Apuntats:*\n${attendeeGroups.join("\n")}`
-            : ""
-        ];
+  const lines = [
+    `\uD83C\uDF0A *ACTIVITATS I TROBADES*`,
+    `\u2728 *${typeLabel}: ${cleanTitle}*`,
+    `--------------------`,
+    dateSection,
+    cleanLocation ? `\uD83D\uDCCD *Lloc:* ${cleanLocation}` : "",
+    senderFamilyName
+      ? `\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67\u200D\uD83D\uDC66 *Organitza:* ${senderFamilyName}`
+      : "",
+    attendeeGroups.length > 0
+      ? `\n\u2705 *Apuntats:*\n${attendeeGroups.join("\n")}`
+      : ""
+  ];
 
-        return lines.filter(Boolean).join("\n");
-      };
+  return lines.filter(Boolean).join("\n");
+};
 
       const handleNotifyGroup = async (ev) => {
         if (!ev || notifyingId) return;
