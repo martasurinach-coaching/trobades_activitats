@@ -388,16 +388,16 @@
     ];
 
     const TABS = [
-      { id: "agent", label: "Agent", icon: "💬" },
-      { id: "events", label: "Activitats i Trobades", icon: "🌿" },
-      { id: "matches", label: "Matches", icon: "✨" },
-      { id: "meals", label: "Àpats", icon: "🍷" }
+      { id: "agent", label: "Agent", icon: "\uD83D\uDCAC" },
+      { id: "events", label: "Activitats i Trobades", icon: "\uD83C\uDF3F" },
+      { id: "matches", label: "Matches", icon: "\u2728" },
+      { id: "meals", label: "\u00C0pats", icon: "\uD83C\uDF77" }
     ];
 
     const TODAY = new Date().toISOString().slice(0, 10);
 
     const MONTHS_CA = {
-      gener: "01", febrer: "02", març: "03", marc: "03", abril: "04",
+      gener: "01", febrer: "02", mar\u00E7: "03", marc: "03", abril: "04",
       maig: "05", juny: "06", juliol: "07", agost: "08",
       setembre: "09", octubre: "10", novembre: "11", desembre: "12"
     };
@@ -413,8 +413,8 @@
       const s = String(raw || "").trim().toLowerCase();
       if (!s) return true;
       const stripped = s
-        .replace(/\b(avui|demà|dema|demà passat|dema passat|dilluns|dimarts|dimecres|dijous|divendres|dissabte|diumenge|finde|cap de setmana|junts|a les|a la|les|hores|h|del|al|dies|afegir|àpats|apats)\b/gi, " ")
-        .replace(/\b(gener|febrer|març|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)\b/gi, " ")
+        .replace(/\b(avui|dem\u00E0|dema|dem\u00E0 passat|dema passat|dilluns|dimarts|dimecres|dijous|divendres|dissabte|diumenge|finde|cap de setmana|junts|a les|a la|les|hores|h|del|al|dies|afegir|\u00E0pats|apats)\b/gi, " ")
+        .replace(/\b(gener|febrer|mar\u00E7|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)\b/gi, " ")
         .replace(/\b\d{1,2}(:\d{2})?\b/g, " ")
         .replace(/[.,;:/-]+/g, " ")
         .trim();
@@ -425,18 +425,59 @@
       const s = String(raw || "")
         .replace(/^(crear|crea|proposar|proposo|fer|faig|afegir|afegeixo|organitzar|organitzo|planificar|planifico)\s+/i, "")
         .replace(/^(una\s+|un\s+|l'|la\s+|el\s+)?(activitat|actiiivbtat|trobada)(\s+(de|d'|a|per)\s+)?/i, "")
+        .replace(/\b(a\s+les\s+\d{1,2}(?::\d{2})?|\d{1,2}(?::\d{2})?\s*(?:h|hores)?|dem\u00E0|dema|dem\u00E0 passat|dema passat|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous)\b/gi, " ")
+        .replace(/\bbaadalona\b/gi, "Badalona")
+        .replace(/\s+/g, " ")
         .trim();
+
       const lower = s.toLowerCase();
       if (!s) return "";
+      if (lower.includes("nada") || lower.includes("nadar")) return "Nadar";
       if (lower.includes("patinat")) return "Patinar";
       if (lower.includes("sopar")) return "Sopar";
       if (lower.includes("dinar")) return "Dinar";
       if (lower.includes("esmorzar")) return "Esmorzar";
       if (lower.includes("berenar")) return "Berenar";
       if (lower.includes("passejada")) return "Passejada entre vinyes";
-      if (lower.includes("finde") || lower.includes("cap de setmana")) return "Cap de setmana en família";
+      if (lower.includes("finde") || lower.includes("cap de setmana")) return "Cap de setmana en fam\u00EDlia";
       if (isDateOrLocationOnlyText(s)) return "";
       return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+
+    function extractExplicitLocation(text) {
+      const cleaned = String(text || "")
+        .replace(/\b(a\s+les\s+\d{1,2}(?::\d{2})?|\d{1,2}(?::\d{2})?\s*(?:h|hores)?|dem\u00E0|dema|dem\u00E0 passat|dema passat|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous|finde|cap de setmana|junts|afegir|\u00E0pats|apats|nada|nadar|sopar|dinar|esmorzar|berenar|patinar|passejada|activitat|actiiivbtat|trobada|\d{1,2}\s*[-–a]\s*\d{1,2})\b/gi, " ")
+        .replace(/\b(gener|febrer|mar\u00E7|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)\b/gi, " ")
+        .replace(/\bbaadalona\b/gi, "Badalona")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      const m = cleaned.match(/(?:^|\s)(?:a|al|a la|a l'|en|a cal|a can)\s+([A-Z\u00C0-\u00DAa-z\u00E0-\u00FA]+(?:\s+(?:del|de la|de l'|d'|i)?\s*[A-Z\u00C0-\u00DAa-z\u00E0-\u00FA]+){0,3})/);
+      if (m && m[1]) {
+        const loc = m[1].trim().replace(/[.,;]+$/, "");
+        if (!/^(les|la|el|els|un|una|dies|dia|hora|hores|gener|febrer|mar\u00E7|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)$/i.test(loc)) {
+          const normalizedLoc = loc.charAt(0).toUpperCase() + loc.slice(1);
+          return /^baadalona$/i.test(normalizedLoc) ? "Badalona" : normalizedLoc;
+        }
+      }
+
+      const trailingWord = cleaned.match(/(?:^|\s)([A-Z\u00C0-\u00DAa-z\u00E0-\u00FA]{3,}(?:\s+[A-Z\u00C0-\u00DAa-z\u00E0-\u00FA]{3,}){0,2})$/);
+      if (trailingWord && trailingWord[1]) {
+        const cand = trailingWord[1].trim().toLowerCase();
+        const stopWords = new Set([
+          "sopar", "dinar", "esmorzar", "berenar", "patinar", "patinatge",
+          "nada", "nadar", "passejada", "activitat", "actiiivbtat", "trobada",
+          "dies", "dia", "hora", "hores", "proposo", "crear", "fer", "afegir",
+          "cap", "setmana", "finde", "junts", "\u00E0pats", "apats",
+          "dema", "dem\u00E0", "avui", "molt", "poc", "bastant", "abans", "despres", "despr\u00E9s"
+        ]);
+        if (!stopWords.has(cand)) {
+          const normalizedLoc = cand.charAt(0).toUpperCase() + cand.slice(1);
+          return /^baadalona$/i.test(normalizedLoc) ? "Badalona" : normalizedLoc;
+        }
+      }
+
+      return "";
     }
 
     function extractDateRange(text, baseDateStr) {
@@ -478,11 +519,11 @@
         return { startDate: dt, endDate: dt, isRange: false };
       }
 
-      if (lower.includes("demà passat") || lower.includes("dema passat")) {
+      if (lower.includes("dem\u00E0 passat") || lower.includes("dema passat")) {
         const d = new Date(base.getTime() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
         return { startDate: d, endDate: d, isRange: false };
       }
-      if (lower.includes("demà") || lower.includes("dema")) {
+      if (lower.includes("dem\u00E0") || lower.includes("dema")) {
         const d = new Date(base.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
         return { startDate: d, endDate: d, isRange: false };
       }
@@ -515,41 +556,9 @@
       return `${hh}:${mm}`;
     }
 
-    function extractExplicitLocation(text) {
-      const cleaned = String(text || "")
-        .replace(/\b(a\s+les\s+\d{1,2}(?::\d{2})?|\d{1,2}(?::\d{2})?\s*(?:h|hores)?|demà|dema|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous|finde|cap de setmana|junts|afegir|àpats|apats|\d{1,2}\s*[-–a]\s*\d{1,2})\b/gi, " ")
-        .replace(/\b(gener|febrer|març|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)\b/gi, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-
-      const m = cleaned.match(/(?:^|\s)(?:a|al|a la|a l'|en|a cal|a can)\s+([A-ZÀ-Úa-zà-ú]+(?:\s+(?:del|de la|de l'|d'|i)?\s*[A-ZÀ-Úa-zà-ú]+){0,3})/);
-      if (m && m[1]) {
-        const loc = m[1].trim().replace(/[.,;]+$/, "");
-        if (!/^(les|la|el|els|un|una|dies|dia|hora|hores|gener|febrer|març|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)$/i.test(loc)) {
-          return loc.charAt(0).toUpperCase() + loc.slice(1);
-        }
-      }
-
-      const trailingWord = cleaned.match(/(?:^|\s)([A-ZÀ-Úa-zà-ú]{3,}(?:\s+[A-ZÀ-Úa-zà-ú]{3,}){0,2})$/);
-      if (trailingWord && trailingWord[1]) {
-        const cand = trailingWord[1].trim().toLowerCase();
-        const stopWords = new Set([
-          "sopar", "dinar", "esmorzar", "berenar", "patinar", "patinatge",
-          "activitat", "actiiivbtat", "trobada", "dies", "dia", "hora", "hores",
-          "proposo", "crear", "fer", "afegir", "cap", "setmana", "finde", "junts",
-          "àpats", "apats"
-        ]);
-        if (!stopWords.has(cand)) {
-          return cand.charAt(0).toUpperCase() + cand.slice(1);
-        }
-      }
-
-      return "";
-    }
-
     function detectKindAndMeals(text, dateInfo) {
       const lower = String(text || "").toLowerCase();
-      const wantsMeals = lower.includes("àpat") || lower.includes("apat") || lower.includes("menjar");
+      const wantsMeals = lower.includes("\u00E0pat") || lower.includes("apat") || lower.includes("menjar");
       const hasMultiDayKeyword =
         lower.includes("trobada") ||
         lower.includes("finde") ||
@@ -560,6 +569,8 @@
         lower.includes("activitat") ||
         lower.includes("actiiivbtat") ||
         lower.includes("patinat") ||
+        lower.includes("nada") ||
+        lower.includes("nadar") ||
         lower.includes("sopar") ||
         lower.includes("dinar") ||
         lower.includes("esmorzar") ||
@@ -823,44 +834,44 @@
         setTargetItem(null);
       };
 
-     const buildCleanWhatsAppMessage = (ev, senderFamilyName) => {
-  const isMeeting = ev.kind === "meeting";
-  const typeLabel = isMeeting ? "Trobada" : "Activitat";
-  const cleanTitle = String(ev.title || typeLabel).trim();
-  const cleanLocation = String(ev.location || "")
-    .replace(/\b(sopar|dinar|esmorzar|berenar|patinar|nada|nadar|activitat|trobada)\b/gi, "")
-    .trim();
+      const buildCleanWhatsAppMessage = (ev, senderFamilyName) => {
+        const isMeeting = ev.kind === "meeting";
+        const typeLabel = isMeeting ? "Trobada" : "Activitat";
+        const cleanTitle = String(ev.title || typeLabel).trim();
+        const cleanLocation = String(ev.location || "")
+          .replace(/\b(sopar|dinar|esmorzar|berenar|patinar|nada|nadar|activitat|trobada)\b/gi, "")
+          .trim();
 
-  const dateSection =
-    isMeeting && ev.endDate && ev.endDate !== ev.startDate
-      ? `\uD83D\uDCC5 *Dates:* del ${ev.startDate} al ${ev.endDate}`
-      : [
-          ev.startDate ? `\uD83D\uDCC5 *Data:* ${ev.startDate}` : "",
-          !isMeeting && ev.time ? `\uD83D\uDD52 *Hora:* ${ev.time}` : ""
-        ]
-          .filter(Boolean)
-          .join("\n");
+        const dateSection =
+          isMeeting && ev.endDate && ev.endDate !== ev.startDate
+            ? `\uD83D\uDCC5 *Dates:* del ${ev.startDate} al ${ev.endDate}`
+            : [
+                ev.startDate ? `\uD83D\uDCC5 *Data:* ${ev.startDate}` : "",
+                !isMeeting && ev.time ? `\uD83D\uDD52 *Hora:* ${ev.time}` : ""
+              ]
+                .filter(Boolean)
+                .join("\n");
 
-  const attendeeGroups = Object.entries(ev.attendees || {})
-    .filter(([, mems]) => Array.isArray(mems) && mems.length > 0)
-    .map(([fam, mems]) => `  \u2022 *${fam}:* ${mems.join(", ")}`);
+        const attendeeGroups = Object.entries(ev.attendees || {})
+          .filter(([, mems]) => Array.isArray(mems) && mems.length > 0)
+          .map(([fam, mems]) => `  \u2022 *${fam}:* ${mems.join(", ")}`);
 
-  const lines = [
-    `\uD83C\uDF0A *ACTIVITATS I TROBADES*`,
-    `\u2728 *${typeLabel}: ${cleanTitle}*`,
-    `--------------------`,
-    dateSection,
-    cleanLocation ? `\uD83D\uDCCD *Lloc:* ${cleanLocation}` : "",
-    senderFamilyName
-      ? `\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67\u200D\uD83D\uDC66 *Organitza:* ${senderFamilyName}`
-      : "",
-    attendeeGroups.length > 0
-      ? `\n\u2705 *Apuntats:*\n${attendeeGroups.join("\n")}`
-      : ""
-  ];
+        const lines = [
+          `\uD83C\uDF0A *ACTIVITATS I TROBADES*`,
+          `\u2728 *${typeLabel}: ${cleanTitle}*`,
+          `--------------------`,
+          dateSection,
+          cleanLocation ? `\uD83D\uDCCD *Lloc:* ${cleanLocation}` : "",
+          senderFamilyName
+            ? `\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67\u200D\uD83D\uDC66 *Organitza:* ${senderFamilyName}`
+            : "",
+          attendeeGroups.length > 0
+            ? `\n\u2705 *Apuntats:*\n${attendeeGroups.join("\n")}`
+            : ""
+        ];
 
-  return lines.filter(Boolean).join("\n");
-};
+        return lines.filter(Boolean).join("\n");
+      };
 
       const handleNotifyGroup = async (ev) => {
         if (!ev || notifyingId) return;
@@ -1048,12 +1059,12 @@
 
         const isMultiDayEvent = baseDraft.kind === "meeting";
         const missing = [];
-        if (!baseDraft.title) missing.push("quin nom té");
-        if (!baseDraft.location) missing.push("quin lloc serà");
+        if (!baseDraft.title) missing.push("quin nom t\u00E9");
+        if (!baseDraft.location) missing.push("quin lloc ser\u00E0");
         if (!baseDraft.startDate) {
-          missing.push(isMultiDayEvent ? "quines dates serà" : "quin dia i a quina hora serà");
+          missing.push(isMultiDayEvent ? "quines dates ser\u00E0" : "quin dia i a quina hora ser\u00E0");
         } else if (!isMultiDayEvent && !baseDraft.time) {
-          missing.push("a quina hora serà");
+          missing.push("a quina hora ser\u00E0");
         }
         if (isMultiDayEvent && (!baseDraft.endDate || baseDraft.endDate < baseDraft.startDate)) {
           missing.push("fins quin dia dura");
@@ -1080,7 +1091,7 @@
           const dateLabel = isMultiDayEvent
             ? `del ${newEvent.startDate} al ${newEvent.endDate}`
             : `el ${newEvent.startDate} a les ${newEvent.time}`;
-          const mealsNote = newEvent.includeMeals ? " Amb apartat d'Àpats activat per completar." : "";
+          const mealsNote = newEvent.includeMeals ? " Amb apartat d'\u00C0pats activat per completar." : "";
           replyText = `Perfecte! He afegit "${newEvent.title}" a Activitats i Trobades (${newEvent.location}, ${dateLabel}).${mealsNote}`;
           setDraftPlan(null);
         } else {
@@ -1088,11 +1099,11 @@
           const infoParts = [
             baseDraft.title ? `nom: ${baseDraft.title}` : "",
             baseDraft.location ? `lloc: ${baseDraft.location}` : "",
-            baseDraft.startDate ? (isMultiDayEvent && baseDraft.endDate ? `dates: ${baseDraft.startDate} → ${baseDraft.endDate}` : `dia: ${baseDraft.startDate}`) : "",
+            baseDraft.startDate ? (isMultiDayEvent && baseDraft.endDate ? `dates: ${baseDraft.startDate} \u2192 ${baseDraft.endDate}` : `dia: ${baseDraft.startDate}`) : "",
             !isMultiDayEvent && baseDraft.time ? `hora: ${baseDraft.time}` : "",
-            baseDraft.includeMeals ? "amb àpats" : ""
+            baseDraft.includeMeals ? "amb \u00E0pats" : ""
           ].filter(Boolean);
-          replyText = `Entès${infoParts.length ? ` (${infoParts.join(" · ")})` : ""}. Indica'm ${missing.join(", ")}.`;
+          replyText = `Ent\u00E8s${infoParts.length ? ` (${infoParts.join(" \u00B7 ")})` : ""}. Indica'm ${missing.join(", ")}.`;
         }
 
         const botMsg = { id: `b-${Date.now() + 1}`, sender: "bot", text: replyText, createdAt: Date.now() + 1 };
@@ -1119,7 +1130,7 @@
                   "div",
                   { className: "brand-text" },
                   React.createElement("h1", { className: "brand-title" }, "Activitats i Trobades"),
-                  React.createElement("div", { className: "brand-sub" }, "Mediterrani · Costa Brava · Vinyes i família")
+                  React.createElement("div", { className: "brand-sub" }, "Mediterrani \u00B7 Costa Brava \u00B7 Vinyes i fam\u00EDlia")
                 )
               )
             )
@@ -1130,8 +1141,8 @@
             React.createElement(
               "div",
               { className: "card" },
-              React.createElement("h2", { style: { margin: "0 0 6px", fontSize: "1.08rem" } }, "Escull la teva família"),
-              React.createElement("p", { style: { margin: "0 0 14px", fontSize: "0.86rem", color: "var(--text-muted)" } }, "Accés directe sense contrasenya per coordinar-vos."),
+              React.createElement("h2", { style: { margin: "0 0 6px", fontSize: "1.08rem" } }, "Escull la teva fam\u00EDlia"),
+              React.createElement("p", { style: { margin: "0 0 14px", fontSize: "0.86rem", color: "var(--text-muted)" } }, "Acc\u00E9s directe sense contrasenya per coordinar-vos."),
               React.createElement(
                 "div",
                 { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 } },
@@ -1152,7 +1163,7 @@
                       }
                     },
                     React.createElement("div", { style: { fontWeight: 700, fontSize: "0.95rem" } }, fam.name),
-                    React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", marginTop: 3 } }, fam.members.join(" · "))
+                    React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", marginTop: 3 } }, fam.members.join(" \u00B7 "))
                   )
                 )
               )
@@ -1180,12 +1191,12 @@
                 "div",
                 { className: "brand-text" },
                 React.createElement("h1", { className: "brand-title" }, "Activitats i Trobades"),
-                React.createElement("div", { className: "brand-sub" }, currentFamily.members.join(" · "))
+                React.createElement("div", { className: "brand-sub" }, currentFamily.members.join(" \u00B7 "))
               )
             ),
             React.createElement(
               "nav",
-              { className: "desktop-nav", "aria-label": "Navegació superior" },
+              { className: "desktop-nav", "aria-label": "Navegaci\u00F3 superior" },
               TABS.map((tab) =>
                 React.createElement(
                   "button",
@@ -1222,7 +1233,7 @@
               React.createElement(
                 "div",
                 { className: "chat-header-row" },
-                React.createElement("div", { style: { fontWeight: 700, fontSize: "0.95rem" } }, "Agent de planificació"),
+                React.createElement("div", { style: { fontWeight: 700, fontSize: "0.95rem" } }, "Agent de planificaci\u00F3"),
                 React.createElement(
                   "button",
                   { type: "button", className: "btn btn-soft", onClick: handleClearChatHistory },
@@ -1242,7 +1253,7 @@
                 { className: "chat-form", onSubmit: handleSendAgent },
                 React.createElement("input", {
                   className: "input",
-                  placeholder: "Indica lloc, dates/hora o afegir àpats...",
+                  placeholder: "Indica lloc, dates/hora o afegir \u00E0pats...",
                   value: promptText,
                   onChange: (e) => setPromptText(e.target.value)
                 }),
@@ -1264,8 +1275,8 @@
               events.map((ev) => {
                 const isMeeting = ev.kind === "meeting";
                 const datePart = isMeeting && ev.endDate && ev.endDate !== ev.startDate
-                  ? `${ev.startDate} → ${ev.endDate}`
-                  : `${ev.startDate}${!isMeeting && ev.time ? ` · ${ev.time}` : ""}`;
+                  ? `${ev.startDate} \u2192 ${ev.endDate}`
+                  : `${ev.startDate}${!isMeeting && ev.time ? ` \u00B7 ${ev.time}` : ""}`;
                 return React.createElement(
                   "div",
                   { key: ev.id, className: "card" },
@@ -1273,7 +1284,7 @@
                   React.createElement(
                     "div",
                     { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } },
-                    `${isMeeting ? "Trobada" : "Activitat"} · ${datePart}${ev.location ? ` · ${ev.location}` : ""}`
+                    `${isMeeting ? "Trobada" : "Activitat"} \u00B7 ${datePart}${ev.location ? ` \u00B7 ${ev.location}` : ""}`
                   ),
                   Object.entries(ev.attendees || {}).map(([fam, mems]) =>
                     React.createElement("div", { key: fam, style: { fontSize: "0.8rem", marginBottom: 3 } }, `${fam}: ${mems.join(", ")}`)
@@ -1300,14 +1311,14 @@
                   "div",
                   { key: ev.id, className: "card" },
                   React.createElement("div", { style: { fontWeight: 700 } }, ev.title),
-                  React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } }, `Famílies apuntades: ${Object.keys(ev.attendees || {}).join(" · ") || "Cap"}`),
+                  React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } }, `Fam\u00EDlies apuntades: ${Object.keys(ev.attendees || {}).join(" \u00B7 ") || "Cap"}`),
                   React.createElement(
                     "div",
                     { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
                     React.createElement(
                       "button",
                       { className: "btn btn-vine", onClick: () => handleConfirmInMatches(ev.id) },
-                      ev.confirmed ? "Confirmada ✓" : "Confirmar"
+                      ev.confirmed ? "Confirmada \u2713" : "Confirmar"
                     ),
                     React.createElement("button", { className: "btn btn-soft", onClick: () => openEditModal(ev) }, "Modifica"),
                     React.createElement("button", { className: "btn btn-danger", onClick: () => handleDeleteEvent(ev) }, "Elimina")
@@ -1320,15 +1331,15 @@
             React.createElement(
               React.Fragment,
               null,
-              React.createElement("h2", { style: { margin: 0, fontSize: "1.05rem" } }, "Àpats"),
+              React.createElement("h2", { style: { margin: 0, fontSize: "1.05rem" } }, "\u00C0pats"),
               mealEvents.length === 0
-                ? React.createElement("div", { className: "card" }, "Encara no hi ha àpats activats ni trobades confirmades.")
+                ? React.createElement("div", { className: "card" }, "Encara no hi ha \u00E0pats activats ni trobades confirmades.")
                 : mealEvents.map((ev) =>
                     React.createElement(
                       "div",
                       { key: ev.id, className: "card" },
                       React.createElement("div", { style: { fontWeight: 700, fontSize: "0.98rem" } }, ev.title),
-                      React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: 8 } }, `${ev.startDate}${ev.endDate && ev.endDate !== ev.startDate ? ` → ${ev.endDate}` : ""}`),
+                      React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: 8 } }, `${ev.startDate}${ev.endDate && ev.endDate !== ev.startDate ? ` \u2192 ${ev.endDate}` : ""}`),
                       (ev.meals || []).map((ml) =>
                         React.createElement(
                           "div",
@@ -1349,7 +1360,7 @@
                           React.createElement(
                             "button",
                             { className: "btn btn-soft", onClick: () => handleToggleMealBuy(ev.id, ml.id) },
-                            `Compra aliments: ${ml.buyFood ? "Sí" : "No"}`
+                            `Compra aliments: ${ml.buyFood ? "S\u00ED" : "No"}`
                           )
                         )
                       ),
@@ -1396,7 +1407,7 @@
                     "select",
                     { className: "input", value: formKind, onChange: (e) => setFormKind(e.target.value) },
                     React.createElement("option", { value: "activity" }, "Activitat (1 dia)"),
-                    React.createElement("option", { value: "meeting" }, "Trobada (més d'un dia)")
+                    React.createElement("option", { value: "meeting" }, "Trobada (m\u00E9s d'un dia)")
                   ),
                   React.createElement("input", {
                     className: "input",
@@ -1439,7 +1450,7 @@
                       checked: formIncludeMeals,
                       onChange: (e) => setFormIncludeMeals(e.target.checked)
                     }),
-                    "Incloure a l'apartat d'Àpats"
+                    "Incloure a l'apartat d'\u00C0pats"
                   ),
                   React.createElement("div", { style: { fontSize: "0.82rem", fontWeight: 600 } }, `Membres (${currentFamily.name}):`),
                   React.createElement(
@@ -1461,7 +1472,7 @@
                   React.createElement(
                     "div",
                     { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 8 } },
-                    React.createElement("button", { type: "button", className: "btn btn-soft", onClick: () => setModalType(null) }, "Cancel·la"),
+                    React.createElement("button", { type: "button", className: "btn btn-soft", onClick: () => setModalType(null) }, "Cancel\u00B7la"),
                     React.createElement("button", { type: "submit", className: "btn btn-primary" }, "Desa")
                   )
                 ),
@@ -1488,7 +1499,7 @@
                   React.createElement(
                     "div",
                     { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 8 } },
-                    React.createElement("button", { type: "button", className: "btn btn-soft", onClick: () => setModalType(null) }, "Cancel·la"),
+                    React.createElement("button", { type: "button", className: "btn btn-soft", onClick: () => setModalType(null) }, "Cancel\u00B7la"),
                     React.createElement("button", { type: "submit", className: "btn btn-primary" }, "Confirma")
                   )
                 )
@@ -1497,7 +1508,7 @@
 
         React.createElement(
           "nav",
-          { className: "tabbar", "aria-label": "Navegació principal" },
+          { className: "tabbar", "aria-label": "Navegaci\u00F3 principal" },
           TABS.map((tab) =>
             React.createElement(
               "button",
