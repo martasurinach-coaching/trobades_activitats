@@ -28,7 +28,6 @@
       --text-main: #0c2d48;
       --text-muted: #4b6b82;
       --border-soft: #cde4f2;
-      --topbar-h: 64px;
       --tabbar-h: 66px;
     }
     * { box-sizing: border-box; }
@@ -48,15 +47,8 @@
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      padding-bottom: 84px;
+      padding-bottom: calc(var(--tabbar-h) + 18px + env(safe-area-inset-bottom));
       overflow-x: hidden;
-    }
-    .app-shell.agent-mode {
-      height: 100dvh;
-      min-height: 100dvh;
-      max-height: 100dvh;
-      overflow: hidden;
-      padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
     }
     .topbar {
       position: sticky;
@@ -154,18 +146,12 @@
     }
     .main-content {
       flex: 1 1 auto;
-      padding: 12px 12px 14px;
+      padding: 12px 12px 18px;
       display: flex;
       flex-direction: column;
       gap: 12px;
       width: 100%;
       min-width: 0;
-      min-height: 0;
-    }
-    .app-shell.agent-mode .main-content {
-      padding: 8px 10px 8px;
-      gap: 0;
-      overflow: hidden;
     }
     .card {
       background: var(--bg-card);
@@ -175,6 +161,26 @@
       box-shadow: 0 4px 16px rgba(11, 79, 122, 0.06);
       width: 100%;
       min-width: 0;
+    }
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .field-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--sea-deep);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .toggle-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .btn {
       border: none;
@@ -201,69 +207,40 @@
       cursor: pointer;
     }
     .chip.active { background: var(--sea-mid); color: #fff; border-color: var(--sea-mid); }
-    .chat-box {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      flex: 1 1 auto;
-      min-height: 0;
-      height: 100%;
-      padding: 12px;
-    }
-    .chat-header-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--border-soft);
-      flex-shrink: 0;
-    }
-    .chat-messages {
-      flex: 1 1 auto;
-      min-height: 0;
-      max-height: none;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      -webkit-overflow-scrolling: touch;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 6px 4px;
-    }
-    .bubble {
-      max-width: 86%;
-      padding: 10px 13px;
-      border-radius: 14px;
-      font-size: 0.9rem;
-      line-height: 1.38;
-      white-space: pre-line;
-      word-break: break-word;
-      flex-shrink: 0;
-    }
-    .bubble.user { align-self: flex-end; background: var(--sea-mid); color: #fff; }
-    .bubble.bot { align-self: flex-start; background: #f4fafe; border: 1px solid var(--border-soft); }
-    .chat-form {
-      display: flex;
-      gap: 8px;
-      margin-top: 2px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border-soft);
-      width: 100%;
-      min-width: 0;
-      flex-shrink: 0;
-      background: var(--bg-card);
-    }
     .input {
       width: 100%;
       min-width: 0;
-      flex: 1 1 auto;
       border: 1px solid var(--border-soft);
       border-radius: 11px;
-      padding: 10px 12px;
-      font-size: 0.92rem;
+      padding: 9px 11px;
+      font-size: 0.9rem;
       background: #fff;
       color: var(--text-main);
+    }
+    .meal-slot-card {
+      background: #f4fafe;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .meal-slot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .meal-role-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
     }
     .tabbar {
       position: fixed;
@@ -332,12 +309,6 @@
     @media (min-width: 768px) {
       .app-shell {
         max-width: 100%;
-        padding-bottom: 92px;
-      }
-      .app-shell.agent-mode {
-        height: 100dvh;
-        max-height: 100dvh;
-        padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
       }
       .topbar {
         padding: 12px 28px;
@@ -356,16 +327,6 @@
         padding: 20px 28px 28px;
         gap: 16px;
       }
-      .app-shell.agent-mode .main-content {
-        padding: 14px 28px 12px;
-      }
-      .chat-box {
-        padding: 18px 20px;
-      }
-      .chat-messages {
-        min-height: 0;
-        max-height: none;
-      }
       .family-select {
         width: auto;
         max-width: 260px;
@@ -377,7 +338,7 @@
   <div id="root"></div>
 
   <script>
-    const { useState, useEffect, useRef } = React;
+    const { useState, useEffect } = React;
 
     const FAMILIES = [
       { id: "garcia-die-lopez", name: "Familia Garcia-Die - Lopez", members: ["Laura", "Ritxi", "Jan", "Abril"] },
@@ -388,19 +349,13 @@
     ];
 
     const TABS = [
-      { id: "agent", label: "Agent", icon: "\uD83D\uDCAC" },
-      { id: "events", label: "Activitats i Trobades", icon: "\uD83C\uDF3F" },
-      { id: "matches", label: "Matches", icon: "\u2728" },
-      { id: "meals", label: "\u00C0pats", icon: "\uD83C\uDF77" }
+      { id: "planner", label: "Planificador", icon: "🗓️" },
+      { id: "events", label: "Activitats", icon: "🌿" },
+      { id: "matches", label: "Matches", icon: "✨" },
+      { id: "meals", label: "Àpats", icon: "🍷" }
     ];
 
     const TODAY = new Date().toISOString().slice(0, 10);
-
-    const MONTHS_CA = {
-      gener: "01", febrer: "02", mar\u00E7: "03", marc: "03", abril: "04",
-      maig: "05", juny: "06", juliol: "07", agost: "08",
-      setembre: "09", octubre: "10", novembre: "11", desembre: "12"
-    };
 
     function isExpiredPlus2(endDate) {
       if (!endDate) return false;
@@ -409,245 +364,80 @@
       return new Date() > cutoff;
     }
 
-    function isDateOrLocationOnlyText(raw) {
-      const s = String(raw || "").trim().toLowerCase();
-      if (!s) return true;
-      const stripped = s
-        .replace(/\b(avui|dem\u00E0|dema|dem\u00E0 passat|dema passat|dilluns|dimarts|dimecres|dijous|divendres|dissabte|diumenge|finde|cap de setmana|junts|a les|a la|les|hores|h|del|al|dies|afegir|\u00E0pats|apats)\b/gi, " ")
-        .replace(/\b(gener|febrer|mar\u00E7|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)\b/gi, " ")
-        .replace(/\b\d{1,2}(:\d{2})?\b/g, " ")
-        .replace(/[.,;:/-]+/g, " ")
-        .trim();
-      return stripped.length === 0;
-    }
-
-    function normalizeTitle(raw) {
-      const s = String(raw || "")
-        .replace(/^(crear|crea|proposar|proposo|fer|faig|afegir|afegeixo|organitzar|organitzo|planificar|planifico)\s+/i, "")
-        .replace(/^(una\s+|un\s+|l'|la\s+|el\s+)?(activitat|actiiivbtat|trobada)(\s+(de|d'|a|per)\s+)?/i, "")
-        .replace(/\b(a\s+les\s+\d{1,2}(?::\d{2})?|\d{1,2}(?::\d{2})?\s*(?:h|hores)?|dem\u00E0|dema|dem\u00E0 passat|dema passat|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous)\b/gi, " ")
-        .replace(/\bbaadalona\b/gi, "Badalona")
-        .replace(/\s+/g, " ")
-        .trim();
-
-      const lower = s.toLowerCase();
-      if (!s) return "";
-      if (lower.includes("nada") || lower.includes("nadar")) return "Nadar";
-      if (lower.includes("patinat")) return "Patinar";
-      if (lower.includes("sopar")) return "Sopar";
-      if (lower.includes("dinar")) return "Dinar";
-      if (lower.includes("esmorzar")) return "Esmorzar";
-      if (lower.includes("berenar")) return "Berenar";
-      if (lower.includes("passejada")) return "Passejada entre vinyes";
-      if (lower.includes("finde") || lower.includes("cap de setmana")) return "Cap de setmana en fam\u00EDlia";
-      if (isDateOrLocationOnlyText(s)) return "";
-      return s.charAt(0).toUpperCase() + s.slice(1);
-    }
-
-    function extractExplicitLocation(text) {
-      const cleaned = String(text || "")
-        .replace(/\b(a\s+les\s+\d{1,2}(?::\d{2})?|\d{1,2}(?::\d{2})?\s*(?:h|hores)?|dem\u00E0|dema|dem\u00E0 passat|dema passat|avui|dissabte|diumenge|divendres|dilluns|dimarts|dimecres|dijous|finde|cap de setmana|junts|afegir|\u00E0pats|apats|nada|nadar|sopar|dinar|esmorzar|berenar|patinar|passejada|activitat|actiiivbtat|trobada|\d{1,2}\s*[-–a]\s*\d{1,2})\b/gi, " ")
-        .replace(/\b(gener|febrer|mar\u00E7|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)\b/gi, " ")
-        .replace(/\bbaadalona\b/gi, "Badalona")
-        .replace(/\s+/g, " ")
-        .trim();
-
-      const m = cleaned.match(/(?:^|\s)(?:a|al|a la|a l'|en|a cal|a can)\s+([A-Z\u00C0-\u00DAa-z\u00E0-\u00FA]+(?:\s+(?:del|de la|de l'|d'|i)?\s*[A-Z\u00C0-\u00DAa-z\u00E0-\u00FA]+){0,3})/);
-      if (m && m[1]) {
-        const loc = m[1].trim().replace(/[.,;]+$/, "");
-        if (!/^(les|la|el|els|un|una|dies|dia|hora|hores|gener|febrer|mar\u00E7|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre)$/i.test(loc)) {
-          const normalizedLoc = loc.charAt(0).toUpperCase() + loc.slice(1);
-          return /^baadalona$/i.test(normalizedLoc) ? "Badalona" : normalizedLoc;
+    function createDefaultMealSlots(familyName) {
+      return [
+        {
+          id: "meal-esmorzar",
+          slot: "Esmorzar",
+          cookPerson: "",
+          cookFamily: "",
+          buyerPerson: "",
+          buyerFamily: ""
+        },
+        {
+          id: "meal-dinar",
+          slot: "Dinar",
+          cookPerson: "",
+          cookFamily: "",
+          buyerPerson: "",
+          buyerFamily: ""
+        },
+        {
+          id: "meal-berenar",
+          slot: "Berenar",
+          cookPerson: "",
+          cookFamily: "",
+          buyerPerson: "",
+          buyerFamily: ""
+        },
+        {
+          id: "meal-sopar",
+          slot: "Sopar",
+          cookPerson: "",
+          cookFamily: "",
+          buyerPerson: "",
+          buyerFamily: ""
         }
-      }
-
-      const trailingWord = cleaned.match(/(?:^|\s)([A-Z\u00C0-\u00DAa-z\u00E0-\u00FA]{3,}(?:\s+[A-Z\u00C0-\u00DAa-z\u00E0-\u00FA]{3,}){0,2})$/);
-      if (trailingWord && trailingWord[1]) {
-        const cand = trailingWord[1].trim().toLowerCase();
-        const stopWords = new Set([
-          "sopar", "dinar", "esmorzar", "berenar", "patinar", "patinatge",
-          "nada", "nadar", "passejada", "activitat", "actiiivbtat", "trobada",
-          "dies", "dia", "hora", "hores", "proposo", "crear", "fer", "afegir",
-          "cap", "setmana", "finde", "junts", "\u00E0pats", "apats",
-          "dema", "dem\u00E0", "avui", "molt", "poc", "bastant", "abans", "despres", "despr\u00E9s"
-        ]);
-        if (!stopWords.has(cand)) {
-          const normalizedLoc = cand.charAt(0).toUpperCase() + cand.slice(1);
-          return /^baadalona$/i.test(normalizedLoc) ? "Badalona" : normalizedLoc;
-        }
-      }
-
-      return "";
-    }
-
-    function extractDateRange(text, baseDateStr) {
-      const str = String(text || "");
-      const lower = str.toLowerCase();
-      const base = new Date(baseDateStr + "T12:00:00");
-      const defaultYear = baseDateStr.slice(0, 4);
-
-      let monthCode = "";
-      for (const [mName, mNum] of Object.entries(MONTHS_CA)) {
-        if (lower.includes(mName)) {
-          monthCode = mNum;
-          break;
-        }
-      }
-
-      const rangeMatch = lower.match(/\b(\d{1,2})\s*[-–a]\s*(\d{1,2})\b/);
-      if (rangeMatch && monthCode) {
-        const d1 = String(Math.min(31, Math.max(1, parseInt(rangeMatch[1], 10)))).padStart(2, "0");
-        const d2 = String(Math.min(31, Math.max(1, parseInt(rangeMatch[2], 10)))).padStart(2, "0");
-        return {
-          startDate: `${defaultYear}-${monthCode}-${d1}`,
-          endDate: `${defaultYear}-${monthCode}-${d2}`,
-          isRange: true
-        };
-      }
-
-      const isoMatch = str.match(/\b(202\d-\d{2}-\d{2})\b/);
-      if (isoMatch) {
-        return { startDate: isoMatch[1], endDate: isoMatch[1], isRange: false };
-      }
-
-      const slashMatch = str.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(202\d))?\b/);
-      if (slashMatch) {
-        const day = String(parseInt(slashMatch[1], 10)).padStart(2, "0");
-        const month = String(parseInt(slashMatch[2], 10)).padStart(2, "0");
-        const year = slashMatch[3] || defaultYear;
-        const dt = `${year}-${month}-${day}`;
-        return { startDate: dt, endDate: dt, isRange: false };
-      }
-
-      if (lower.includes("dem\u00E0 passat") || lower.includes("dema passat")) {
-        const d = new Date(base.getTime() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-        return { startDate: d, endDate: d, isRange: false };
-      }
-      if (lower.includes("dem\u00E0") || lower.includes("dema")) {
-        const d = new Date(base.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-        return { startDate: d, endDate: d, isRange: false };
-      }
-      if (lower.includes("avui")) {
-        return { startDate: baseDateStr, endDate: baseDateStr, isRange: false };
-      }
-
-      const weekdayMap = {
-        dilluns: 1, dimarts: 2, dimecres: 3, dijous: 4,
-        divendres: 5, dissabte: 6, diumenge: 0
-      };
-      for (const [dayName, targetDow] of Object.entries(weekdayMap)) {
-        if (lower.includes(dayName)) {
-          const currentDow = base.getDay();
-          let diff = (targetDow - currentDow + 7) % 7;
-          if (diff === 0) diff = 7;
-          const d = new Date(base.getTime() + diff * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-          return { startDate: d, endDate: d, isRange: false };
-        }
-      }
-
-      return { startDate: "", endDate: "", isRange: false };
-    }
-
-    function extractExplicitTime(text) {
-      const m = String(text || "").match(/(?:^|\s)(?:a\s+les\s+|a\s+la\s+|les\s+)?(\d{1,2})(?::(\d{2}))?\s*(?:h|hores)?(?=\s|[.,;]|$)/i);
-      if (!m) return "";
-      const hh = String(Math.min(23, Math.max(0, parseInt(m[1], 10)))).padStart(2, "0");
-      const mm = String(Math.min(59, Math.max(0, parseInt(m[2] || "0", 10)))).padStart(2, "0");
-      return `${hh}:${mm}`;
-    }
-
-    function detectKindAndMeals(text, dateInfo) {
-      const lower = String(text || "").toLowerCase();
-      const wantsMeals = lower.includes("\u00E0pat") || lower.includes("apat") || lower.includes("menjar");
-      const hasMultiDayKeyword =
-        lower.includes("trobada") ||
-        lower.includes("finde") ||
-        lower.includes("cap de setmana") ||
-        lower.includes("varis dies") ||
-        /\b\d+\s+dies\b/.test(lower);
-      const hasSingleDayActivityWord =
-        lower.includes("activitat") ||
-        lower.includes("actiiivbtat") ||
-        lower.includes("patinat") ||
-        lower.includes("nada") ||
-        lower.includes("nadar") ||
-        lower.includes("sopar") ||
-        lower.includes("dinar") ||
-        lower.includes("esmorzar") ||
-        lower.includes("berenar") ||
-        lower.includes("passejada");
-
-      const isMultiDay = hasMultiDayKeyword || (dateInfo && dateInfo.isRange && !hasSingleDayActivityWord);
-      return {
-        kind: isMultiDay ? "meeting" : "activity",
-        wantsMeals,
-        hasMultiDayKeyword,
-        hasSingleDayActivityWord
-      };
+      ];
     }
 
     function App() {
       const [firebaseConfig, setFirebaseConfig] = useState(null);
       const [selectedFamilyId, setSelectedFamilyId] = useState(FAMILIES[0].id);
       const [hasChosenFamily, setHasChosenFamily] = useState(false);
-      const [activeTab, setActiveTab] = useState("agent");
+      const [activeTab, setActiveTab] = useState("planner");
 
       const [events, setEvents] = useState([]);
-      const [messages, setMessages] = useState([]);
-      const [draftPlan, setDraftPlan] = useState(null);
-      const [promptText, setPromptText] = useState("");
-      const [sendingAgent, setSendingAgent] = useState(false);
+      const [statusToast, setStatusToast] = useState("");
       const [notifyingId, setNotifyingId] = useState(null);
-      const [notifyToast, setNotifyToast] = useState("");
-      const chatMessagesRef = useRef(null);
-      const chatMessagesEndRef = useRef(null);
 
+      // Estat del formulari del Planificador
+      const [planTitle, setPlanTitle] = useState("");
+      const [planDaysMode, setPlanDaysMode] = useState("one"); // "one" | "multi"
+      const [planStartDate, setPlanStartDate] = useState(TODAY);
+      const [planEndDate, setPlanEndDate] = useState(TODAY);
+      const [planStartTime, setPlanStartTime] = useState("11:00");
+      const [planEndTime, setPlanEndTime] = useState("13:00");
+      const [planLocation, setPlanLocation] = useState("");
+      const [planIncludeMeals, setPlanIncludeMeals] = useState(false);
+
+      // Modal d'edició o apuntar-me: null | 'edit-event' | 'join-event'
       const [modalType, setModalType] = useState(null);
       const [targetItem, setTargetItem] = useState(null);
-      const [formKind, setFormKind] = useState("activity");
-      const [formTitle, setFormTitle] = useState("");
-      const [formStartDate, setFormStartDate] = useState(TODAY);
-      const [formEndDate, setFormEndDate] = useState(TODAY);
-      const [formTime, setFormTime] = useState("11:00");
-      const [formLocation, setFormLocation] = useState("");
-      const [formIncludeMeals, setFormIncludeMeals] = useState(false);
+      const [editTitle, setEditTitle] = useState("");
+      const [editDaysMode, setEditDaysMode] = useState("one");
+      const [editStartDate, setEditStartDate] = useState(TODAY);
+      const [editEndDate, setEditEndDate] = useState(TODAY);
+      const [editStartTime, setEditStartTime] = useState("11:00");
+      const [editEndTime, setEditEndTime] = useState("13:00");
+      const [editLocation, setEditLocation] = useState("");
+      const [editIncludeMeals, setEditIncludeMeals] = useState(false);
       const [pickedMembers, setPickedMembers] = useState([]);
 
       const [dbRef, setDbRef] = useState(null);
 
       const currentFamily = FAMILIES.find((f) => f.id === selectedFamilyId) || FAMILIES[0];
-
-      const scrollChatToBottom = () => {
-        if (chatMessagesRef.current) {
-          chatMessagesRef.current.scrollTop = chatMessagesRef.current.scrollHeight;
-        }
-        if (chatMessagesEndRef.current) {
-          chatMessagesEndRef.current.scrollIntoView({ behavior: "auto", block: "end" });
-        }
-      };
-
-      useEffect(() => {
-        if (activeTab === "agent") {
-          const raf = requestAnimationFrame(scrollChatToBottom);
-          const timer = setTimeout(scrollChatToBottom, 80);
-          return () => {
-            cancelAnimationFrame(raf);
-            clearTimeout(timer);
-          };
-        }
-      }, [messages, activeTab]);
-
-      useEffect(() => {
-        const vv = window.visualViewport;
-        if (!vv) return;
-        const onViewportResize = () => {
-          if (activeTab === "agent") {
-            scrollChatToBottom();
-          }
-        };
-        vv.addEventListener("resize", onViewportResize);
-        return () => vv.removeEventListener("resize", onViewportResize);
-      }, [activeTab]);
+      const currentActorLabel = `${currentFamily.members[0]} (${currentFamily.name})`;
 
       useEffect(() => {
         fetch("/api/config")
@@ -684,11 +474,7 @@
           rawMeetings = snap.docs.map((d) => ({ id: d.id, ...d.data(), kind: "meeting" }));
           mergeAndSetEvents();
         });
-        const unsubMsgs = onSnapshot(collection(db, "agentMessages"), (snap) => {
-          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-          setMessages(list);
-        });
-        return () => { unsubAct(); unsubMeet(); unsubMsgs(); };
+        return () => { unsubAct(); unsubMeet(); };
       }, [firebaseConfig]);
 
       useEffect(() => {
@@ -707,51 +493,107 @@
         await dbRef.deleteDoc(dbRef.doc(dbRef.db, colName, item.id));
       };
 
-      const persistMessage = async (msg) => {
-        if (!dbRef) return;
-        await dbRef.setDoc(dbRef.doc(dbRef.db, "agentMessages", msg.id), msg, { merge: true });
+      const resetPlannerForm = () => {
+        setPlanTitle("");
+        setPlanDaysMode("one");
+        setPlanStartDate(TODAY);
+        setPlanEndDate(TODAY);
+        setPlanStartTime("11:00");
+        setPlanEndTime("13:00");
+        setPlanLocation("");
+        setPlanIncludeMeals(false);
       };
 
-      const handleClearChatHistory = async () => {
-        const currentMsgs = [...messages];
-        setMessages([]);
-        setDraftPlan(null);
-        if (dbRef) {
-          await Promise.all(
-            currentMsgs.map((m) => dbRef.deleteDoc(dbRef.doc(dbRef.db, "agentMessages", m.id)).catch(() => {}))
-          );
-        }
+      const handleCancelPlanner = () => {
+        resetPlannerForm();
+        setStatusToast("S'ha cancel·lat i netejat el formulari del Planificador.");
       };
 
-      const toggleMember = (member) => {
-        setPickedMembers((prev) => prev.includes(member) ? prev.filter((m) => m !== member) : [...prev, member]);
-      };
+      const handleSavePlanner = async (e) => {
+        e.preventDefault();
+        if (!planTitle.trim()) return;
+        const isMulti = planDaysMode === "multi";
+        const resolvedEndDate = isMulti ? (planEndDate || planStartDate) : planStartDate;
+        const id = `${isMulti ? "meet" : "act"}-${Date.now()}`;
 
-      const openCreateModal = () => {
-        setTargetItem(null);
-        setModalType("create-event");
-        setFormKind("activity");
-        setFormTitle("");
-        setFormStartDate(TODAY);
-        setFormEndDate(TODAY);
-        setFormTime("11:00");
-        setFormLocation("");
-        setFormIncludeMeals(false);
-        setPickedMembers([...currentFamily.members]);
+        const newItem = {
+          id,
+          kind: isMulti ? "meeting" : "activity",
+          daysMode: isMulti ? "multi" : "one",
+          title: planTitle.trim(),
+          startDate: planStartDate,
+          endDate: resolvedEndDate,
+          startTime: planStartTime,
+          endTime: planEndTime,
+          time: planStartTime ? `${planStartTime}${planEndTime ? ` - ${planEndTime}` : ""}` : "",
+          location: planLocation.trim(),
+          attendees: { [currentFamily.name]: [...currentFamily.members] },
+          confirmed: false,
+          includeMeals: Boolean(planIncludeMeals),
+          meals: planIncludeMeals ? createDefaultMealSlots(currentFamily.name) : []
+        };
+
+        setEvents((prev) => [newItem, ...prev]);
+        await persistEvent(newItem);
+        resetPlannerForm();
+        setStatusToast(`Guardat "${newItem.title}" a Activitats${newItem.includeMeals ? " i afegit a Àpats" : ""}. Pots crear-ne un de nou.`);
+        setActiveTab("events");
       };
 
       const openEditModal = (item) => {
+        const isMulti = item.daysMode === "multi" || item.kind === "meeting" || (item.endDate && item.endDate !== item.startDate);
         setTargetItem(item);
         setModalType("edit-event");
-        setFormKind(item.kind || "activity");
-        setFormTitle(item.title || "");
-        setFormStartDate(item.startDate || TODAY);
-        setFormEndDate(item.endDate || item.startDate || TODAY);
-        setFormTime(item.time || "");
-        setFormLocation(item.location || "");
-        setFormIncludeMeals(Boolean(item.includeMeals || (item.meals && item.meals.length > 0)));
+        setEditTitle(item.title || "");
+        setEditDaysMode(isMulti ? "multi" : "one");
+        setEditStartDate(item.startDate || TODAY);
+        setEditEndDate(item.endDate || item.startDate || TODAY);
+        setEditStartTime(item.startTime || (item.time ? item.time.split("-")[0].trim() : "11:00"));
+        setEditEndTime(item.endTime || (item.time && item.time.includes("-") ? item.time.split("-")[1].trim() : "13:00"));
+        setEditLocation(item.location || "");
+        setEditIncludeMeals(Boolean(item.includeMeals || (item.meals && item.meals.length > 0)));
         const existing = item.attendees?.[currentFamily.name];
         setPickedMembers(Array.isArray(existing) ? [...existing] : []);
+      };
+
+      const handleSaveEditEvent = async (e) => {
+        e.preventDefault();
+        if (!targetItem || !editTitle.trim()) return;
+        const isMulti = editDaysMode === "multi";
+        const resolvedEndDate = isMulti ? (editEndDate || editStartDate) : editStartDate;
+
+        const nextAttendees = { ...(targetItem.attendees || {}) };
+        if (pickedMembers.length > 0) {
+          nextAttendees[currentFamily.name] = pickedMembers;
+        } else {
+          delete nextAttendees[currentFamily.name];
+        }
+
+        const nextMeals = editIncludeMeals
+          ? (targetItem.meals && targetItem.meals.length > 0 ? targetItem.meals : createDefaultMealSlots(currentFamily.name))
+          : [];
+
+        const updatedItem = {
+          ...targetItem,
+          kind: isMulti ? "meeting" : "activity",
+          daysMode: isMulti ? "multi" : "one",
+          title: editTitle.trim(),
+          startDate: editStartDate,
+          endDate: resolvedEndDate,
+          startTime: editStartTime,
+          endTime: editEndTime,
+          time: editStartTime ? `${editStartTime}${editEndTime ? ` - ${editEndTime}` : ""}` : "",
+          location: editLocation.trim(),
+          attendees: nextAttendees,
+          includeMeals: Boolean(editIncludeMeals),
+          meals: nextMeals
+        };
+
+        setEvents((prev) => prev.map((ev) => (ev.id === targetItem.id ? updatedItem : ev)));
+        await persistEvent(updatedItem);
+        setModalType(null);
+        setTargetItem(null);
+        setStatusToast(`S'ha modificat "${updatedItem.title}".`);
       };
 
       const openJoinModal = (item) => {
@@ -761,71 +603,21 @@
         setPickedMembers(existing.length ? [...existing] : [...currentFamily.members]);
       };
 
-      const handleSaveNewEvent = async (e) => {
-        e.preventDefault();
-        if (!formTitle.trim()) return;
-        const isMeeting = formKind === "meeting";
-        const id = `${isMeeting ? "meet" : "act"}-${Date.now()}`;
-        const attendees = pickedMembers.length ? { [currentFamily.name]: pickedMembers } : {};
-        const item = {
-          id,
-          kind: isMeeting ? "meeting" : "activity",
-          title: formTitle.trim(),
-          startDate: formStartDate,
-          endDate: isMeeting ? (formEndDate || formStartDate) : formStartDate,
-          time: isMeeting ? (formTime || "") : (formTime || "11:00"),
-          location: formLocation.trim(),
-          attendees,
-          confirmed: false,
-          includeMeals: Boolean(formIncludeMeals),
-          meals: formIncludeMeals ? [{ id: `meal-${Date.now()}`, slot: "Dinar", cookFamily: currentFamily.name, buyFood: true }] : []
-        };
-        setEvents((prev) => [item, ...prev]);
-        await persistEvent(item);
-        setModalType(null);
+      const toggleMember = (member) => {
+        setPickedMembers((prev) => prev.includes(member) ? prev.filter((m) => m !== member) : [...prev, member]);
       };
 
-      const handleSaveEditEvent = async (e) => {
+      const handleSaveJoinEvent = async (e) => {
         e.preventDefault();
-        if (!targetItem || !formTitle.trim()) return;
-        const isMeeting = formKind === "meeting";
+        if (!targetItem) return;
         const nextAttendees = { ...(targetItem.attendees || {}) };
         if (pickedMembers.length > 0) {
           nextAttendees[currentFamily.name] = pickedMembers;
         } else {
           delete nextAttendees[currentFamily.name];
         }
-        const existingMeals = targetItem.meals || [];
-        const nextMeals = formIncludeMeals && existingMeals.length === 0
-          ? [{ id: `meal-${Date.now()}`, slot: "Dinar", cookFamily: currentFamily.name, buyFood: true }]
-          : existingMeals;
-
-        const updatedItem = {
-          ...targetItem,
-          kind: isMeeting ? "meeting" : "activity",
-          title: formTitle.trim(),
-          startDate: formStartDate,
-          endDate: isMeeting ? (formEndDate || formStartDate) : formStartDate,
-          time: isMeeting ? formTime : (formTime || "11:00"),
-          location: formLocation.trim(),
-          attendees: nextAttendees,
-          includeMeals: Boolean(formIncludeMeals || nextMeals.length > 0),
-          meals: nextMeals
-        };
-
-        setEvents((prev) => prev.map((ev) => (ev.id === targetItem.id ? updatedItem : ev)));
-        await persistEvent(updatedItem);
-        setModalType(null);
-        setTargetItem(null);
-      };
-
-      const handleSaveJoinEvent = async (e) => {
-        e.preventDefault();
-        if (!targetItem) return;
         const updatedList = events.map((ev) =>
-          ev.id === targetItem.id
-            ? { ...ev, attendees: { ...ev.attendees, [currentFamily.name]: pickedMembers } }
-            : ev
+          ev.id === targetItem.id ? { ...ev, attendees: nextAttendees } : ev
         );
         setEvents(updatedList);
         const found = updatedList.find((ev) => ev.id === targetItem.id);
@@ -834,55 +626,108 @@
         setTargetItem(null);
       };
 
-      const buildCleanWhatsAppMessage = (ev, senderFamilyName) => {
-        const isMeeting = ev.kind === "meeting";
-        const typeLabel = isMeeting ? "Trobada" : "Activitat";
-        const cleanTitle = String(ev.title || typeLabel).trim();
-        const cleanLocation = String(ev.location || "")
-          .replace(/\b(sopar|dinar|esmorzar|berenar|patinar|nada|nadar|activitat|trobada)\b/gi, "")
-          .trim();
-
-        const dateSection =
-          isMeeting && ev.endDate && ev.endDate !== ev.startDate
-            ? `\uD83D\uDCC5 *Dates:* del ${ev.startDate} al ${ev.endDate}`
-            : [
-                ev.startDate ? `\uD83D\uDCC5 *Data:* ${ev.startDate}` : "",
-                !isMeeting && ev.time ? `\uD83D\uDD52 *Hora:* ${ev.time}` : ""
-              ]
-                .filter(Boolean)
-                .join("\n");
-
-        const attendeeGroups = Object.entries(ev.attendees || {})
-          .filter(([, mems]) => Array.isArray(mems) && mems.length > 0)
-          .map(([fam, mems]) => `  \u2022 *${fam}:* ${mems.join(", ")}`);
-
-        const lines = [
-          `\uD83C\uDF0A *ACTIVITATS I TROBADES*`,
-          `\u2728 *${typeLabel}: ${cleanTitle}*`,
-          `--------------------`,
-          dateSection,
-          cleanLocation ? `\uD83D\uDCCD *Lloc:* ${cleanLocation}` : "",
-          senderFamilyName
-            ? `\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67\u200D\uD83D\uDC66 *Organitza:* ${senderFamilyName}`
-            : "",
-          attendeeGroups.length > 0
-            ? `\n\u2705 *Apuntats:*\n${attendeeGroups.join("\n")}`
-            : ""
-        ];
-
-        return lines.filter(Boolean).join("\n");
+      const handleDeleteEvent = async (item) => {
+        setEvents((prev) => prev.filter((ev) => ev.id !== item.id));
+        await removeEventDoc(item);
+        setStatusToast(`S'ha esborrat "${item.title}".`);
       };
 
-      const handleNotifyGroup = async (ev) => {
+      const handleConfirmInMatches = async (itemId) => {
+        const updatedList = events.map((ev) => {
+          if (ev.id !== itemId) return ev;
+          const nextMeals = ev.includeMeals
+            ? (ev.meals && ev.meals.length > 0 ? ev.meals : createDefaultMealSlots(currentFamily.name))
+            : (ev.meals || []);
+          return { ...ev, confirmed: true, meals: nextMeals };
+        });
+        setEvents(updatedList);
+        const found = updatedList.find((ev) => ev.id === itemId);
+        if (found) await persistEvent(found);
+      };
+
+      const handleClaimMealRole = async (eventId, mealId, roleType) => {
+        // roleType: "cook" | "buyer"
+        const personKey = roleType === "cook" ? "cookPerson" : "buyerPerson";
+        const familyKey = roleType === "cook" ? "cookFamily" : "buyerFamily";
+
+        const updatedList = events.map((ev) => {
+          if (ev.id !== eventId) return ev;
+          const nextMeals = (ev.meals || []).map((ml) => {
+            if (ml.id !== mealId) return ml;
+            const isMine = ml[familyKey] === currentFamily.name;
+            if (isMine) {
+              // Desapuntar-se i deixar-lo lliure per a un altre
+              return { ...ml, [personKey]: "", [familyKey]: "" };
+            }
+            return { ...ml, [personKey]: currentActorLabel, [familyKey]: currentFamily.name };
+          });
+          return { ...ev, meals: nextMeals };
+        });
+
+        setEvents(updatedList);
+        const found = updatedList.find((ev) => ev.id === eventId);
+        if (found) await persistEvent(found);
+      };
+
+      const handleAddMealSlot = async (eventId, slot) => {
+        const updatedList = events.map((ev) => {
+          if (ev.id !== eventId) return ev;
+          const nextMeals = [
+            ...(ev.meals || []),
+            {
+              id: `meal-${slot.toLowerCase()}-${Date.now()}`,
+              slot,
+              cookPerson: "",
+              cookFamily: "",
+              buyerPerson: "",
+              buyerFamily: ""
+            }
+          ];
+          return { ...ev, includeMeals: true, meals: nextMeals };
+        });
+        setEvents(updatedList);
+        const found = updatedList.find((ev) => ev.id === eventId);
+        if (found) await persistEvent(found);
+      };
+
+      const buildCleanWhatsAppMessage = (ev, senderFamilyName) => {
+        const isMulti = ev.daysMode === "multi" || ev.kind === "meeting" || (ev.endDate && ev.endDate !== ev.startDate);
+        const dateLine =
+          isMulti && ev.endDate && ev.endDate !== ev.startDate
+            ? `📅 *Dates:* del ${ev.startDate} al ${ev.endDate}`
+            : `📅 *Data:* ${ev.startDate || ""}`;
+        const timeLine = (ev.startTime || ev.endTime)
+          ? `🕒 *Hora:* ${ev.startTime || ""}${ev.endTime ? ` - ${ev.endTime}` : ""}`
+          : "";
+        const attendeeGroups = Object.entries(ev.attendees || {})
+          .filter(([, mems]) => Array.isArray(mems) && mems.length > 0)
+          .map(([fam, mems]) => `   • *${fam}:* ${mems.join(", ")}`);
+
+        return [
+          "🌊 *ACTIVITATS I TROBADES*",
+          `✨ *${ev.title}*`,
+          "────────────────────",
+          dateLine,
+          timeLine,
+          ev.location ? `📍 *Lloc:* ${ev.location}` : "",
+          senderFamilyName ? `👨‍👩‍👧‍👦 *Organitza:* ${senderFamilyName}` : "",
+          attendeeGroups.length > 0 ? `✅ *Apuntats:*
+${attendeeGroups.join("
+")}` : ""
+        ]
+          .filter(Boolean)
+          .join("
+");
+      };
+
+      const handleNotifyGroup = (ev) => {
         if (!ev || notifyingId) return;
         setNotifyingId(ev.id);
-        setNotifyToast("");
-
         const formattedText = buildCleanWhatsAppMessage(ev, currentFamily.name);
         const waAppUrl = `whatsapp://send?text=${encodeURIComponent(formattedText)}`;
         const waWebUrl = `https://wa.me/?text=${encodeURIComponent(formattedText)}`;
-
         const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+
         if (isMobile) {
           window.location.href = waAppUrl;
           setTimeout(() => {
@@ -894,7 +739,7 @@
           window.open(waWebUrl, "_blank", "noopener,noreferrer");
         }
 
-        setNotifyToast("Missatge preparat i WhatsApp obert per triar el grup.");
+        setStatusToast("Missatge preparat per enviar al grup de WhatsApp.");
         setNotifyingId(null);
 
         fetch("/api/notify-whatsapp", {
@@ -902,214 +747,6 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ event: ev, familyName: currentFamily.name, formattedMessage: formattedText })
         }).catch(() => {});
-      };
-
-      const handleDeleteEvent = async (item) => {
-        setEvents((prev) => prev.filter((ev) => ev.id !== item.id));
-        await removeEventDoc(item);
-      };
-
-      const handleConfirmInMatches = async (itemId) => {
-        const updatedList = events.map((ev) => {
-          if (ev.id !== itemId) return ev;
-          const defaultMeals = ev.meals && ev.meals.length
-            ? ev.meals
-            : (ev.includeMeals ? [{ id: `meal-${Date.now()}`, slot: "Dinar", cookFamily: currentFamily.name, buyFood: true }] : []);
-          return { ...ev, confirmed: true, meals: defaultMeals };
-        });
-        setEvents(updatedList);
-        const found = updatedList.find((ev) => ev.id === itemId);
-        if (found) await persistEvent(found);
-      };
-
-      const handleAddMealSlot = async (eventId, slot) => {
-        const updatedList = events.map((ev) => {
-          if (ev.id !== eventId) return ev;
-          const nextMeals = [
-            ...(ev.meals || []),
-            { id: `meal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, slot, cookFamily: currentFamily.name, buyFood: true }
-          ];
-          return { ...ev, includeMeals: true, meals: nextMeals };
-        });
-        setEvents(updatedList);
-        const found = updatedList.find((ev) => ev.id === eventId);
-        if (found) await persistEvent(found);
-      };
-
-      const handleToggleMealBuy = async (eventId, mealId) => {
-        const updatedList = events.map((ev) => {
-          if (ev.id !== eventId) return ev;
-          return {
-            ...ev,
-            meals: (ev.meals || []).map((ml) => (ml.id === mealId ? { ...ml, buyFood: !ml.buyFood } : ml))
-          };
-        });
-        setEvents(updatedList);
-        const found = updatedList.find((ev) => ev.id === eventId);
-        if (found) await persistEvent(found);
-      };
-
-      const handleSendAgent = async (e) => {
-        e.preventDefault();
-        const text = promptText.trim();
-        if (!text || sendingAgent) return;
-        setPromptText("");
-        setSendingAgent(true);
-
-        const userMsg = { id: `u-${Date.now()}`, sender: "user", text, createdAt: Date.now() };
-        const nextHistory = [...messages, userMsg];
-        setMessages(nextHistory);
-        requestAnimationFrame(scrollChatToBottom);
-        await persistMessage(userMsg);
-
-        const dateInfo = extractDateRange(text, TODAY);
-        const parsedTime = extractExplicitTime(text);
-        const parsedLoc = extractExplicitLocation(text);
-        const parsedTitle = normalizeTitle(text);
-        const intentInfo = detectKindAndMeals(text, dateInfo);
-        const daysMatch = text.toLowerCase().match(/\b(\d+)\s+dies\b/);
-
-        const isExplicitNewEvent =
-          Boolean(parsedTitle) &&
-          (intentInfo.hasMultiDayKeyword || intentInfo.hasSingleDayActivityWord) &&
-          (!draftPlan || !draftPlan.title || parsedTitle.toLowerCase() !== draftPlan.title.toLowerCase());
-
-        let baseDraft = isExplicitNewEvent
-          ? {
-              kind: intentInfo.kind,
-              title: parsedTitle,
-              startDate: "",
-              endDate: "",
-              time: "",
-              location: "",
-              includeMeals: intentInfo.wantsMeals
-            }
-          : {
-              kind: draftPlan ? draftPlan.kind : intentInfo.kind,
-              title: (draftPlan && draftPlan.title) || parsedTitle || "",
-              startDate: (draftPlan && draftPlan.startDate) || "",
-              endDate: (draftPlan && draftPlan.endDate) || "",
-              time: (draftPlan && draftPlan.time) || "",
-              location: (draftPlan && draftPlan.location) || "",
-              includeMeals: Boolean((draftPlan && draftPlan.includeMeals) || intentInfo.wantsMeals)
-            };
-
-        if (intentInfo.hasMultiDayKeyword || dateInfo.isRange) {
-          baseDraft.kind = "meeting";
-        } else if (intentInfo.hasSingleDayActivityWord && !draftPlan) {
-          baseDraft.kind = "activity";
-        }
-
-        if (parsedTitle && (!baseDraft.title || isExplicitNewEvent)) {
-          baseDraft.title = parsedTitle;
-        }
-        if (dateInfo.startDate) {
-          baseDraft.startDate = dateInfo.startDate;
-          if (dateInfo.isRange && dateInfo.endDate) {
-            baseDraft.endDate = dateInfo.endDate;
-            baseDraft.kind = "meeting";
-          } else if (baseDraft.kind === "activity") {
-            baseDraft.endDate = dateInfo.startDate;
-          }
-        }
-        if (daysMatch && baseDraft.kind === "meeting" && baseDraft.startDate) {
-          const nDays = Math.max(2, parseInt(daysMatch[1], 10));
-          const sObj = new Date(baseDraft.startDate + "T12:00:00");
-          baseDraft.endDate = new Date(sObj.getTime() + (nDays - 1) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-        }
-        if (parsedTime && baseDraft.kind === "activity") {
-          baseDraft.time = parsedTime;
-        }
-        if (parsedLoc) {
-          baseDraft.location = parsedLoc;
-        }
-        if (intentInfo.wantsMeals) {
-          baseDraft.includeMeals = true;
-        }
-
-        try {
-          const res = await fetch("/api/agent", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              message: text,
-              history: isExplicitNewEvent ? [userMsg] : nextHistory,
-              activeDraft: isExplicitNewEvent ? null : baseDraft,
-              activeFamily: currentFamily.name,
-              families: FAMILIES,
-              currentDate: TODAY
-            })
-          });
-          if (res.ok) {
-            const data = await res.json();
-            const act = data.action || {};
-            if (act.type === "CREATE_MEETING" || act.kind === "meeting") baseDraft.kind = "meeting";
-            if (act.type === "CREATE_ACTIVITY" || act.kind === "activity") {
-              if (!intentInfo.hasMultiDayKeyword && !dateInfo.isRange) baseDraft.kind = "activity";
-            }
-            const llmTitle = normalizeTitle(act.title);
-            if (llmTitle && !baseDraft.title) baseDraft.title = llmTitle;
-            if (act.startDate && !baseDraft.startDate) baseDraft.startDate = act.startDate;
-            if (act.endDate && !baseDraft.endDate && baseDraft.kind === "meeting") baseDraft.endDate = act.endDate;
-            if (act.time && !baseDraft.time && baseDraft.kind === "activity") baseDraft.time = act.time;
-            if (act.location && !baseDraft.location) baseDraft.location = String(act.location).trim();
-            if (act.includeMeals) baseDraft.includeMeals = true;
-          }
-        } catch (_) {}
-
-        const isMultiDayEvent = baseDraft.kind === "meeting";
-        const missing = [];
-        if (!baseDraft.title) missing.push("quin nom t\u00E9");
-        if (!baseDraft.location) missing.push("quin lloc ser\u00E0");
-        if (!baseDraft.startDate) {
-          missing.push(isMultiDayEvent ? "quines dates ser\u00E0" : "quin dia i a quina hora ser\u00E0");
-        } else if (!isMultiDayEvent && !baseDraft.time) {
-          missing.push("a quina hora ser\u00E0");
-        }
-        if (isMultiDayEvent && (!baseDraft.endDate || baseDraft.endDate < baseDraft.startDate)) {
-          missing.push("fins quin dia dura");
-        }
-
-        let replyText = "";
-        if (missing.length === 0) {
-          const newEvent = {
-            id: `${isMultiDayEvent ? "meet" : "act"}-${Date.now()}`,
-            kind: isMultiDayEvent ? "meeting" : "activity",
-            title: baseDraft.title,
-            startDate: baseDraft.startDate,
-            endDate: isMultiDayEvent ? (baseDraft.endDate || baseDraft.startDate) : baseDraft.startDate,
-            time: isMultiDayEvent ? "" : baseDraft.time,
-            location: baseDraft.location,
-            attendees: { [currentFamily.name]: [...currentFamily.members] },
-            confirmed: false,
-            includeMeals: Boolean(baseDraft.includeMeals),
-            meals: baseDraft.includeMeals ? [{ id: `meal-${Date.now()}`, slot: "Dinar", cookFamily: currentFamily.name, buyFood: true }] : []
-          };
-          setEvents((prev) => [newEvent, ...prev]);
-          await persistEvent(newEvent);
-
-          const dateLabel = isMultiDayEvent
-            ? `del ${newEvent.startDate} al ${newEvent.endDate}`
-            : `el ${newEvent.startDate} a les ${newEvent.time}`;
-          const mealsNote = newEvent.includeMeals ? " Amb apartat d'\u00C0pats activat per completar." : "";
-          replyText = `Perfecte! He afegit "${newEvent.title}" a Activitats i Trobades (${newEvent.location}, ${dateLabel}).${mealsNote}`;
-          setDraftPlan(null);
-        } else {
-          setDraftPlan(baseDraft);
-          const infoParts = [
-            baseDraft.title ? `nom: ${baseDraft.title}` : "",
-            baseDraft.location ? `lloc: ${baseDraft.location}` : "",
-            baseDraft.startDate ? (isMultiDayEvent && baseDraft.endDate ? `dates: ${baseDraft.startDate} \u2192 ${baseDraft.endDate}` : `dia: ${baseDraft.startDate}`) : "",
-            !isMultiDayEvent && baseDraft.time ? `hora: ${baseDraft.time}` : "",
-            baseDraft.includeMeals ? "amb \u00E0pats" : ""
-          ].filter(Boolean);
-          replyText = `Ent\u00E8s${infoParts.length ? ` (${infoParts.join(" \u00B7 ")})` : ""}. Indica'm ${missing.join(", ")}.`;
-        }
-
-        const botMsg = { id: `b-${Date.now() + 1}`, sender: "bot", text: replyText, createdAt: Date.now() + 1 };
-        setMessages((prev) => [...prev, botMsg]);
-        await persistMessage(botMsg);
-        setSendingAgent(false);
       };
 
       if (!hasChosenFamily) {
@@ -1130,7 +767,7 @@
                   "div",
                   { className: "brand-text" },
                   React.createElement("h1", { className: "brand-title" }, "Activitats i Trobades"),
-                  React.createElement("div", { className: "brand-sub" }, "Mediterrani \u00B7 Costa Brava \u00B7 Vinyes i fam\u00EDlia")
+                  React.createElement("div", { className: "brand-sub" }, "Mediterrani · Costa Brava · Vinyes i família")
                 )
               )
             )
@@ -1141,8 +778,8 @@
             React.createElement(
               "div",
               { className: "card" },
-              React.createElement("h2", { style: { margin: "0 0 6px", fontSize: "1.08rem" } }, "Escull la teva fam\u00EDlia"),
-              React.createElement("p", { style: { margin: "0 0 14px", fontSize: "0.86rem", color: "var(--text-muted)" } }, "Acc\u00E9s directe sense contrasenya per coordinar-vos."),
+              React.createElement("h2", { style: { margin: "0 0 6px", fontSize: "1.08rem" } }, "Escull la teva família"),
+              React.createElement("p", { style: { margin: "0 0 14px", fontSize: "0.86rem", color: "var(--text-muted)" } }, "Accés directe sense contrasenya per coordinar-vos."),
               React.createElement(
                 "div",
                 { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 } },
@@ -1163,7 +800,7 @@
                       }
                     },
                     React.createElement("div", { style: { fontWeight: 700, fontSize: "0.95rem" } }, fam.name),
-                    React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", marginTop: 3 } }, fam.members.join(" \u00B7 "))
+                    React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", marginTop: 3 } }, fam.members.join(" · "))
                   )
                 )
               )
@@ -1172,11 +809,11 @@
         );
       }
 
-      const mealEvents = events.filter((ev) => ev.confirmed || ev.includeMeals || (ev.meals && ev.meals.length > 0));
+      const mealEvents = events.filter((ev) => Boolean(ev.includeMeals));
 
       return React.createElement(
         "div",
-        { className: `app-shell ${activeTab === "agent" ? "agent-mode" : ""}` },
+        { className: "app-shell" },
         React.createElement(
           "header",
           { className: "topbar" },
@@ -1191,12 +828,12 @@
                 "div",
                 { className: "brand-text" },
                 React.createElement("h1", { className: "brand-title" }, "Activitats i Trobades"),
-                React.createElement("div", { className: "brand-sub" }, currentFamily.members.join(" \u00B7 "))
+                React.createElement("div", { className: "brand-sub" }, currentFamily.members.join(" · "))
               )
             ),
             React.createElement(
               "nav",
-              { className: "desktop-nav", "aria-label": "Navegaci\u00F3 superior" },
+              { className: "desktop-nav", "aria-label": "Navegació superior" },
               TABS.map((tab) =>
                 React.createElement(
                   "button",
@@ -1226,38 +863,185 @@
           "main",
           { className: "main-content" },
 
-          activeTab === "agent" &&
+          statusToast &&
             React.createElement(
               "div",
-              { className: "card chat-box" },
+              {
+                className: "card",
+                style: {
+                  background: "#e8f6ef",
+                  borderColor: "#9ad4ba",
+                  color: "#14532d",
+                  fontSize: "0.85rem",
+                  fontWeight: 600
+                }
+              },
+              statusToast
+            ),
+
+          activeTab === "planner" &&
+            React.createElement(
+              "form",
+              { className: "card", style: { display: "flex", flexDirection: "column", gap: 12 }, onSubmit: handleSavePlanner },
+              React.createElement("h2", { style: { margin: 0, fontSize: "1.08rem" } }, "Planificador"),
+
               React.createElement(
                 "div",
-                { className: "chat-header-row" },
-                React.createElement("div", { style: { fontWeight: 700, fontSize: "0.95rem" } }, "Agent de planificaci\u00F3"),
-                React.createElement(
-                  "button",
-                  { type: "button", className: "btn btn-soft", onClick: handleClearChatHistory },
-                  "Esborra historial"
-                )
-              ),
-              React.createElement(
-                "div",
-                { className: "chat-messages", ref: chatMessagesRef },
-                messages.map((m) =>
-                  React.createElement("div", { key: m.id, className: `bubble ${m.sender}` }, m.text)
-                ),
-                React.createElement("div", { ref: chatMessagesEndRef })
-              ),
-              React.createElement(
-                "form",
-                { className: "chat-form", onSubmit: handleSendAgent },
+                { className: "field-group" },
+                React.createElement("label", { className: "field-label" }, "1. Nom activitat / trobada"),
                 React.createElement("input", {
                   className: "input",
-                  placeholder: "Indica lloc, dates/hora o afegir \u00E0pats...",
-                  value: promptText,
-                  onChange: (e) => setPromptText(e.target.value)
-                }),
-                React.createElement("button", { type: "submit", className: "btn btn-primary", disabled: sendingAgent }, sendingAgent ? "..." : "Envia")
+                  placeholder: "Ex: Calçotada, Cap de setmana a Begur...",
+                  value: planTitle,
+                  onChange: (e) => setPlanTitle(e.target.value),
+                  required: true
+                })
+              ),
+
+              React.createElement(
+                "div",
+                { className: "field-group" },
+                React.createElement("label", { className: "field-label" }, "2. Dies activitat (un o més dies)"),
+                React.createElement(
+                  "div",
+                  { className: "toggle-row" },
+                  React.createElement(
+                    "button",
+                    {
+                      type: "button",
+                      className: `chip ${planDaysMode === "one" ? "active" : ""}`,
+                      onClick: () => {
+                        setPlanDaysMode("one");
+                        setPlanEndDate(planStartDate);
+                      }
+                    },
+                    "Un dia"
+                  ),
+                  React.createElement(
+                    "button",
+                    {
+                      type: "button",
+                      className: `chip ${planDaysMode === "multi" ? "active" : ""}`,
+                      onClick: () => setPlanDaysMode("multi")
+                    },
+                    "Més d'un dia"
+                  )
+                ),
+                planDaysMode === "one"
+                  ? React.createElement("input", {
+                      type: "date",
+                      className: "input",
+                      value: planStartDate,
+                      onChange: (e) => {
+                        setPlanStartDate(e.target.value);
+                        setPlanEndDate(e.target.value);
+                      }
+                    })
+                  : React.createElement(
+                      "div",
+                      { className: "grid-2" },
+                      React.createElement(
+                        "div",
+                        { className: "field-group" },
+                        React.createElement("span", { style: { fontSize: "0.75rem", color: "var(--text-muted)" } }, "Data inici"),
+                        React.createElement("input", {
+                          type: "date",
+                          className: "input",
+                          value: planStartDate,
+                          onChange: (e) => setPlanStartDate(e.target.value)
+                        })
+                      ),
+                      React.createElement(
+                        "div",
+                        { className: "field-group" },
+                        React.createElement("span", { style: { fontSize: "0.75rem", color: "var(--text-muted)" } }, "Data fi"),
+                        React.createElement("input", {
+                          type: "date",
+                          className: "input",
+                          value: planEndDate,
+                          onChange: (e) => setPlanEndDate(e.target.value)
+                        })
+                      )
+                    )
+              ),
+
+              React.createElement(
+                "div",
+                { className: "field-group" },
+                React.createElement("label", { className: "field-label" }, "3. Hora d'inici i hora de fi"),
+                React.createElement(
+                  "div",
+                  { className: "grid-2" },
+                  React.createElement(
+                    "div",
+                    { className: "field-group" },
+                    React.createElement("span", { style: { fontSize: "0.75rem", color: "var(--text-muted)" } }, "Hora d'inici"),
+                    React.createElement("input", {
+                      type: "time",
+                      className: "input",
+                      value: planStartTime,
+                      onChange: (e) => setPlanStartTime(e.target.value)
+                    })
+                  ),
+                  React.createElement(
+                    "div",
+                    { className: "field-group" },
+                    React.createElement("span", { style: { fontSize: "0.75rem", color: "var(--text-muted)" } }, "Hora de fi"),
+                    React.createElement("input", {
+                      type: "time",
+                      className: "input",
+                      value: planEndTime,
+                      onChange: (e) => setPlanEndTime(e.target.value)
+                    })
+                  )
+                )
+              ),
+
+              React.createElement(
+                "div",
+                { className: "field-group" },
+                React.createElement("label", { className: "field-label" }, "4. Lloc"),
+                React.createElement("input", {
+                  className: "input",
+                  placeholder: "Indica el lloc",
+                  value: planLocation,
+                  onChange: (e) => setPlanLocation(e.target.value)
+                })
+              ),
+
+              React.createElement(
+                "div",
+                { className: "field-group" },
+                React.createElement("label", { className: "field-label" }, "5. Àpats (si / no)"),
+                React.createElement(
+                  "div",
+                  { className: "toggle-row" },
+                  React.createElement(
+                    "button",
+                    {
+                      type: "button",
+                      className: `chip ${planIncludeMeals ? "active" : ""}`,
+                      onClick: () => setPlanIncludeMeals(true)
+                    },
+                    "Sí"
+                  ),
+                  React.createElement(
+                    "button",
+                    {
+                      type: "button",
+                      className: `chip ${!planIncludeMeals ? "active" : ""}`,
+                      onClick: () => setPlanIncludeMeals(false)
+                    },
+                    "No"
+                  )
+                )
+              ),
+
+              React.createElement(
+                "div",
+                { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 } },
+                React.createElement("button", { type: "button", className: "btn btn-soft", onClick: handleCancelPlanner }, "Cancel·lar"),
+                React.createElement("button", { type: "submit", className: "btn btn-primary" }, "Guardar")
               )
             ),
 
@@ -1268,60 +1052,74 @@
               React.createElement(
                 "div",
                 { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
-                React.createElement("h2", { style: { margin: 0, fontSize: "1.05rem" } }, "Activitats i Trobades"),
-                React.createElement("button", { className: "btn btn-primary", onClick: openCreateModal }, "+ Afegir")
+                React.createElement("h2", { style: { margin: 0, fontSize: "1.08rem" } }, "Activitats"),
+                React.createElement(
+                  "button",
+                  {
+                    className: "btn btn-primary",
+                    onClick: () => {
+                      resetPlannerForm();
+                      setActiveTab("planner");
+                    }
+                  },
+                  "+ Nova activitat"
+                )
               ),
-              notifyToast && React.createElement("div", { className: "card", style: { background: "#e8f6ef", borderColor: "#9ad4ba", color: "#14532d", fontSize: "0.85rem", fontWeight: 600 } }, notifyToast),
-              events.map((ev) => {
-                const isMeeting = ev.kind === "meeting";
-                const datePart = isMeeting && ev.endDate && ev.endDate !== ev.startDate
-                  ? `${ev.startDate} \u2192 ${ev.endDate}`
-                  : `${ev.startDate}${!isMeeting && ev.time ? ` \u00B7 ${ev.time}` : ""}`;
-                return React.createElement(
-                  "div",
-                  { key: ev.id, className: "card" },
-                  React.createElement("div", { style: { fontWeight: 700, fontSize: "0.98rem" } }, ev.title),
-                  React.createElement(
-                    "div",
-                    { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } },
-                    `${isMeeting ? "Trobada" : "Activitat"} \u00B7 ${datePart}${ev.location ? ` \u00B7 ${ev.location}` : ""}`
-                  ),
-                  Object.entries(ev.attendees || {}).map(([fam, mems]) =>
-                    React.createElement("div", { key: fam, style: { fontSize: "0.8rem", marginBottom: 3 } }, `${fam}: ${mems.join(", ")}`)
-                  ),
-                  React.createElement(
-                    "div",
-                    { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 } },
-                    React.createElement("button", { className: "btn btn-soft", onClick: () => openJoinModal(ev) }, "Apuntar-me"),
-                    React.createElement("button", { className: "btn btn-soft", onClick: () => openEditModal(ev) }, "Modifica"),
-                    React.createElement("button", { className: "btn btn-danger", onClick: () => handleDeleteEvent(ev) }, "Elimina"),
-                    React.createElement("button", { className: "btn btn-vine", disabled: notifyingId === ev.id, onClick: () => handleNotifyGroup(ev) }, notifyingId === ev.id ? "Enviant..." : "Notificar al grup")
-                  )
-                );
-              })
+              events.length === 0
+                ? React.createElement("div", { className: "card" }, "Encara no hi ha activitats guardades. Ves a Planificador per crear-ne una.")
+                : events.map((ev) => {
+                    const isMulti = ev.daysMode === "multi" || ev.kind === "meeting" || (ev.endDate && ev.endDate !== ev.startDate);
+                    const datePart = isMulti && ev.endDate && ev.endDate !== ev.startDate
+                      ? `${ev.startDate} → ${ev.endDate}`
+                      : `${ev.startDate}`;
+                    const timePart = (ev.startTime || ev.endTime)
+                      ? `${ev.startTime || ""}${ev.endTime ? ` - ${ev.endTime}` : ""}`
+                      : (ev.time || "");
+                    return React.createElement(
+                      "div",
+                      { key: ev.id, className: "card" },
+                      React.createElement("div", { style: { fontWeight: 700, fontSize: "0.98rem" } }, ev.title),
+                      React.createElement(
+                        "div",
+                        { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } },
+                        `${isMulti ? "Més d'un dia" : "Un dia"} · ${datePart}${timePart ? ` · ${timePart}` : ""}${ev.location ? ` · ${ev.location}` : ""}${ev.includeMeals ? " · Àpats: Sí" : ""}`
+                      ),
+                      Object.entries(ev.attendees || {}).map(([fam, mems]) =>
+                        React.createElement("div", { key: fam, style: { fontSize: "0.8rem", marginBottom: 3 } }, `${fam}: ${mems.join(", ")}`)
+                      ),
+                      React.createElement(
+                        "div",
+                        { style: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 } },
+                        React.createElement("button", { className: "btn btn-soft", onClick: () => openJoinModal(ev) }, "Apuntar-me"),
+                        React.createElement("button", { className: "btn btn-soft", onClick: () => openEditModal(ev) }, "Modificar"),
+                        React.createElement("button", { className: "btn btn-danger", onClick: () => handleDeleteEvent(ev) }, "Borrar"),
+                        React.createElement("button", { className: "btn btn-vine", disabled: notifyingId === ev.id, onClick: () => handleNotifyGroup(ev) }, notifyingId === ev.id ? "Enviant..." : "Notificar al grup")
+                      )
+                    );
+                  })
             ),
 
           activeTab === "matches" &&
             React.createElement(
               React.Fragment,
               null,
-              React.createElement("h2", { style: { margin: 0, fontSize: "1.05rem" } }, "Matches per confirmar"),
+              React.createElement("h2", { style: { margin: 0, fontSize: "1.08rem" } }, "Matches per confirmar"),
               events.map((ev) =>
                 React.createElement(
                   "div",
                   { key: ev.id, className: "card" },
                   React.createElement("div", { style: { fontWeight: 700 } }, ev.title),
-                  React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } }, `Fam\u00EDlies apuntades: ${Object.keys(ev.attendees || {}).join(" \u00B7 ") || "Cap"}`),
+                  React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } }, `Famílies apuntades: ${Object.keys(ev.attendees || {}).join(" · ") || "Cap"}`),
                   React.createElement(
                     "div",
                     { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
                     React.createElement(
                       "button",
                       { className: "btn btn-vine", onClick: () => handleConfirmInMatches(ev.id) },
-                      ev.confirmed ? "Confirmada \u2713" : "Confirmar"
+                      ev.confirmed ? "Confirmada ✓" : "Confirmar"
                     ),
-                    React.createElement("button", { className: "btn btn-soft", onClick: () => openEditModal(ev) }, "Modifica"),
-                    React.createElement("button", { className: "btn btn-danger", onClick: () => handleDeleteEvent(ev) }, "Elimina")
+                    React.createElement("button", { className: "btn btn-soft", onClick: () => openEditModal(ev) }, "Modificar"),
+                    React.createElement("button", { className: "btn btn-danger", onClick: () => handleDeleteEvent(ev) }, "Borrar")
                   )
                 )
               )
@@ -1331,46 +1129,78 @@
             React.createElement(
               React.Fragment,
               null,
-              React.createElement("h2", { style: { margin: 0, fontSize: "1.05rem" } }, "\u00C0pats"),
+              React.createElement("h2", { style: { margin: 0, fontSize: "1.08rem" } }, "Àpats"),
               mealEvents.length === 0
-                ? React.createElement("div", { className: "card" }, "Encara no hi ha \u00E0pats activats ni trobades confirmades.")
+                ? React.createElement("div", { className: "card" }, "Quan marquis Àpats: Sí a Planificador, l'activitat o trobada apareixerà aquí per organitzar qui el fa i qui el compra.")
                 : mealEvents.map((ev) =>
                     React.createElement(
                       "div",
                       { key: ev.id, className: "card" },
                       React.createElement("div", { style: { fontWeight: 700, fontSize: "0.98rem" } }, ev.title),
-                      React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: 8 } }, `${ev.startDate}${ev.endDate && ev.endDate !== ev.startDate ? ` \u2192 ${ev.endDate}` : ""}`),
-                      (ev.meals || []).map((ml) =>
-                        React.createElement(
+                      React.createElement("div", { style: { fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: 10 } }, `${ev.startDate}${ev.endDate && ev.endDate !== ev.startDate ? ` → ${ev.endDate}` : ""}${ev.location ? ` · ${ev.location}` : ""}`),
+                      (ev.meals || []).map((ml) => {
+                        const isCookMine = ml.cookFamily === currentFamily.name;
+                        const isBuyerMine = ml.buyerFamily === currentFamily.name;
+                        return React.createElement(
                           "div",
-                          {
-                            key: ml.id,
-                            style: {
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              background: "#f4fafe",
-                              padding: "8px 10px",
-                              borderRadius: 10,
-                              marginBottom: 6,
-                              fontSize: "0.82rem"
-                            }
-                          },
-                          React.createElement("span", null, `${ml.slot}: ${ml.cookFamily}`),
+                          { key: ml.id, className: "meal-slot-card" },
                           React.createElement(
-                            "button",
-                            { className: "btn btn-soft", onClick: () => handleToggleMealBuy(ev.id, ml.id) },
-                            `Compra aliments: ${ml.buyFood ? "S\u00ED" : "No"}`
+                            "div",
+                            { className: "meal-slot-header" },
+                            React.createElement("strong", { style: { fontSize: "0.9rem" } }, ml.slot)
+                          ),
+                          React.createElement(
+                            "div",
+                            { className: "meal-role-row" },
+                            React.createElement(
+                              "span",
+                              null,
+                              "Fer-lo: ",
+                              React.createElement("strong", null, ml.cookPerson || "Lliure")
+                            ),
+                            React.createElement(
+                              "button",
+                              {
+                                type: "button",
+                                className: `btn ${isCookMine ? "btn-vine" : "btn-soft"}`,
+                                onClick: () => handleClaimMealRole(ev.id, ml.id, "cook")
+                              },
+                              isCookMine ? "Desapuntar-me (Fer-lo)" : "Apuntar-me a fer-lo"
+                            )
+                          ),
+                          React.createElement(
+                            "div",
+                            { className: "meal-role-row" },
+                            React.createElement(
+                              "span",
+                              null,
+                              "Comprar-lo: ",
+                              React.createElement("strong", null, ml.buyerPerson || "Lliure")
+                            ),
+                            React.createElement(
+                              "button",
+                              {
+                                type: "button",
+                                className: `btn ${isBuyerMine ? "btn-vine" : "btn-soft"}`,
+                                onClick: () => handleClaimMealRole(ev.id, ml.id, "buyer")
+                              },
+                              isBuyerMine ? "Desapuntar-me (Comprar-lo)" : "Apuntar-me a comprar-lo"
+                            )
                           )
-                        )
-                      ),
+                        );
+                      }),
                       React.createElement(
                         "div",
-                        { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 } },
+                        { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 } },
                         ["Esmorzar", "Dinar", "Berenar", "Sopar"].map((slot) =>
                           React.createElement(
                             "button",
-                            { key: slot, className: "btn btn-primary", onClick: () => handleAddMealSlot(ev.id, slot) },
+                            {
+                              key: slot,
+                              type: "button",
+                              className: "btn btn-primary",
+                              onClick: () => handleAddMealSlot(ev.id, slot)
+                            },
                             `+ ${slot}`
                           )
                         )
@@ -1390,90 +1220,145 @@
               React.createElement(
                 "h3",
                 { style: { margin: 0 } },
-                modalType === "create-event"
-                  ? "Nou registre"
-                  : modalType === "edit-event"
-                  ? "Modifica"
-                  : `Membres de ${currentFamily.name}`
+                modalType === "edit-event" ? "Modificar" : `Apuntar-me (${currentFamily.name})`
               ),
-              (modalType === "create-event" || modalType === "edit-event") &&
+              modalType === "edit-event" &&
                 React.createElement(
                   "form",
                   {
-                    onSubmit: modalType === "edit-event" ? handleSaveEditEvent : handleSaveNewEvent,
-                    style: { display: "flex", flexDirection: "column", gap: 8 }
+                    onSubmit: handleSaveEditEvent,
+                    style: { display: "flex", flexDirection: "column", gap: 10 }
                   },
                   React.createElement(
-                    "select",
-                    { className: "input", value: formKind, onChange: (e) => setFormKind(e.target.value) },
-                    React.createElement("option", { value: "activity" }, "Activitat (1 dia)"),
-                    React.createElement("option", { value: "meeting" }, "Trobada (m\u00E9s d'un dia)")
-                  ),
-                  React.createElement("input", {
-                    className: "input",
-                    placeholder: "Nom net (ex: Sopar o Cap de setmana)",
-                    value: formTitle,
-                    onChange: (e) => setFormTitle(e.target.value),
-                    required: true
-                  }),
-                  React.createElement("input", {
-                    type: "date",
-                    className: "input",
-                    value: formStartDate,
-                    onChange: (e) => setFormStartDate(e.target.value)
-                  }),
-                  formKind === "meeting" &&
+                    "div",
+                    { className: "field-group" },
+                    React.createElement("label", { className: "field-label" }, "1. Nom activitat / trobada"),
                     React.createElement("input", {
-                      type: "date",
                       className: "input",
-                      value: formEndDate,
-                      onChange: (e) => setFormEndDate(e.target.value)
-                    }),
-                  formKind === "activity" &&
-                    React.createElement("input", {
-                      type: "time",
-                      className: "input",
-                      value: formTime,
-                      onChange: (e) => setFormTime(e.target.value)
-                    }),
-                  React.createElement("input", {
-                    className: "input",
-                    placeholder: "Lloc",
-                    value: formLocation,
-                    onChange: (e) => setFormLocation(e.target.value)
-                  }),
-                  React.createElement(
-                    "label",
-                    { style: { display: "flex", alignItems: "center", gap: 8, fontSize: "0.84rem", fontWeight: 600 } },
-                    React.createElement("input", {
-                      type: "checkbox",
-                      checked: formIncludeMeals,
-                      onChange: (e) => setFormIncludeMeals(e.target.checked)
-                    }),
-                    "Incloure a l'apartat d'\u00C0pats"
+                      value: editTitle,
+                      onChange: (e) => setEditTitle(e.target.value),
+                      required: true
+                    })
                   ),
-                  React.createElement("div", { style: { fontSize: "0.82rem", fontWeight: 600 } }, `Membres (${currentFamily.name}):`),
                   React.createElement(
                     "div",
-                    { style: { display: "flex", flexWrap: "wrap", gap: 6 } },
-                    currentFamily.members.map((m) =>
+                    { className: "field-group" },
+                    React.createElement("label", { className: "field-label" }, "2. Dies activitat (un o més dies)"),
+                    React.createElement(
+                      "div",
+                      { className: "toggle-row" },
                       React.createElement(
                         "button",
                         {
                           type: "button",
-                          key: m,
-                          className: `chip ${pickedMembers.includes(m) ? "active" : ""}`,
-                          onClick: () => toggleMember(m)
+                          className: `chip ${editDaysMode === "one" ? "active" : ""}`,
+                          onClick: () => {
+                            setEditDaysMode("one");
+                            setEditEndDate(editStartDate);
+                          }
                         },
-                        m
+                        "Un dia"
+                      ),
+                      React.createElement(
+                        "button",
+                        {
+                          type: "button",
+                          className: `chip ${editDaysMode === "multi" ? "active" : ""}`,
+                          onClick: () => setEditDaysMode("multi")
+                        },
+                        "Més d'un dia"
+                      )
+                    ),
+                    editDaysMode === "one"
+                      ? React.createElement("input", {
+                          type: "date",
+                          className: "input",
+                          value: editStartDate,
+                          onChange: (e) => {
+                            setEditStartDate(e.target.value);
+                            setEditEndDate(e.target.value);
+                          }
+                        })
+                      : React.createElement(
+                          "div",
+                          { className: "grid-2" },
+                          React.createElement("input", {
+                            type: "date",
+                            className: "input",
+                            value: editStartDate,
+                            onChange: (e) => setEditStartDate(e.target.value)
+                          }),
+                          React.createElement("input", {
+                            type: "date",
+                            className: "input",
+                            value: editEndDate,
+                            onChange: (e) => setEditEndDate(e.target.value)
+                          })
+                        )
+                  ),
+                  React.createElement(
+                    "div",
+                    { className: "field-group" },
+                    React.createElement("label", { className: "field-label" }, "3. Hora d'inici i hora de fi"),
+                    React.createElement(
+                      "div",
+                      { className: "grid-2" },
+                      React.createElement("input", {
+                        type: "time",
+                        className: "input",
+                        value: editStartTime,
+                        onChange: (e) => setEditStartTime(e.target.value)
+                      }),
+                      React.createElement("input", {
+                        type: "time",
+                        className: "input",
+                        value: editEndTime,
+                        onChange: (e) => setEditEndTime(e.target.value)
+                      })
+                    )
+                  ),
+                  React.createElement(
+                    "div",
+                    { className: "field-group" },
+                    React.createElement("label", { className: "field-label" }, "4. Lloc"),
+                    React.createElement("input", {
+                      className: "input",
+                      value: editLocation,
+                      onChange: (e) => setEditLocation(e.target.value)
+                    })
+                  ),
+                  React.createElement(
+                    "div",
+                    { className: "field-group" },
+                    React.createElement("label", { className: "field-label" }, "5. Àpats (si / no)"),
+                    React.createElement(
+                      "div",
+                      { className: "toggle-row" },
+                      React.createElement(
+                        "button",
+                        {
+                          type: "button",
+                          className: `chip ${editIncludeMeals ? "active" : ""}`,
+                          onClick: () => setEditIncludeMeals(true)
+                        },
+                        "Sí"
+                      ),
+                      React.createElement(
+                        "button",
+                        {
+                          type: "button",
+                          className: `chip ${!editIncludeMeals ? "active" : ""}`,
+                          onClick: () => setEditIncludeMeals(false)
+                        },
+                        "No"
                       )
                     )
                   ),
                   React.createElement(
                     "div",
-                    { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 8 } },
-                    React.createElement("button", { type: "button", className: "btn btn-soft", onClick: () => setModalType(null) }, "Cancel\u00B7la"),
-                    React.createElement("button", { type: "submit", className: "btn btn-primary" }, "Desa")
+                    { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 } },
+                    React.createElement("button", { type: "button", className: "btn btn-soft", onClick: () => setModalType(null) }, "Cancel·lar"),
+                    React.createElement("button", { type: "submit", className: "btn btn-primary" }, "Guardar")
                   )
                 ),
               modalType === "join-event" &&
@@ -1499,8 +1384,8 @@
                   React.createElement(
                     "div",
                     { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 8 } },
-                    React.createElement("button", { type: "button", className: "btn btn-soft", onClick: () => setModalType(null) }, "Cancel\u00B7la"),
-                    React.createElement("button", { type: "submit", className: "btn btn-primary" }, "Confirma")
+                    React.createElement("button", { type: "button", className: "btn btn-soft", onClick: () => setModalType(null) }, "Cancel·lar"),
+                    React.createElement("button", { type: "submit", className: "btn btn-primary" }, "Confirmar")
                   )
                 )
             )
@@ -1508,7 +1393,7 @@
 
         React.createElement(
           "nav",
-          { className: "tabbar", "aria-label": "Navegaci\u00F3 principal" },
+          { className: "tabbar", "aria-label": "Navegació principal" },
           TABS.map((tab) =>
             React.createElement(
               "button",
