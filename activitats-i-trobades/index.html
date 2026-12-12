@@ -841,19 +841,16 @@
           .map(([fam, mems]) => `   • *${fam}:* ${mems.join(", ")}`);
 
         const sections = [
-          `🌊 *ACTIVITATS I TROBADES*`,
+          "🌊 *ACTIVITATS I TROBADES*",
           `✨ *${typeLabel}:* *${cleanTitle}*`,
           "────────────────────",
           dateLine || "",
           cleanLocation ? `📍 *Lloc:* ${cleanLocation}` : "",
           senderFamilyName ? `👨‍👩‍👧‍👦 *Organitza:* ${senderFamilyName}` : "",
-          attendeeGroups.length > 0 ? `✅ *Apuntats:*
-${attendeeGroups.join("
-")}` : ""
+          attendeeGroups.length > 0 ? `✅ *Apuntats:*\n${attendeeGroups.join("\n")}` : ""
         ];
 
-        return sections.filter(Boolean).join("
-");
+        return sections.filter(Boolean).join("\n");
       };
 
       const handleNotifyGroup = async (ev) => {
@@ -865,7 +862,6 @@ ${attendeeGroups.join("
         const waAppUrl = `whatsapp://send?text=${encodeURIComponent(formattedText)}`;
         const waWebUrl = `https://wa.me/?text=${encodeURIComponent(formattedText)}`;
 
-        // Obertura immediata a WhatsApp per evitar esperes ni el menú genèric del sistema
         const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
         if (isMobile) {
           window.location.href = waAppUrl;
@@ -881,7 +877,6 @@ ${attendeeGroups.join("
         setNotifyToast("Missatge preparat i WhatsApp obert per triar el grup.");
         setNotifyingId(null);
 
-        // Si hi ha webhook configurat al servidor, es notifica en segon pla sense bloquejar la UI
         fetch("/api/notify-whatsapp", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
