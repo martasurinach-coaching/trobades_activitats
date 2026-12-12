@@ -364,7 +364,7 @@
       return new Date() > cutoff;
     }
 
-    function createDefaultMealSlots(familyName) {
+    function createDefaultMealSlots() {
       return [
         {
           id: "meal-esmorzar",
@@ -413,7 +413,7 @@
 
       // Estat del formulari del Planificador
       const [planTitle, setPlanTitle] = useState("");
-      const [planDaysMode, setPlanDaysMode] = useState("one"); // "one" | "multi"
+      const [planDaysMode, setPlanDaysMode] = useState("one");
       const [planStartDate, setPlanStartDate] = useState(TODAY);
       const [planEndDate, setPlanEndDate] = useState(TODAY);
       const [planStartTime, setPlanStartTime] = useState("11:00");
@@ -530,7 +530,7 @@
           attendees: { [currentFamily.name]: [...currentFamily.members] },
           confirmed: false,
           includeMeals: Boolean(planIncludeMeals),
-          meals: planIncludeMeals ? createDefaultMealSlots(currentFamily.name) : []
+          meals: planIncludeMeals ? createDefaultMealSlots() : []
         };
 
         setEvents((prev) => [newItem, ...prev]);
@@ -570,7 +570,7 @@
         }
 
         const nextMeals = editIncludeMeals
-          ? (targetItem.meals && targetItem.meals.length > 0 ? targetItem.meals : createDefaultMealSlots(currentFamily.name))
+          ? (targetItem.meals && targetItem.meals.length > 0 ? targetItem.meals : createDefaultMealSlots())
           : [];
 
         const updatedItem = {
@@ -636,7 +636,7 @@
         const updatedList = events.map((ev) => {
           if (ev.id !== itemId) return ev;
           const nextMeals = ev.includeMeals
-            ? (ev.meals && ev.meals.length > 0 ? ev.meals : createDefaultMealSlots(currentFamily.name))
+            ? (ev.meals && ev.meals.length > 0 ? ev.meals : createDefaultMealSlots())
             : (ev.meals || []);
           return { ...ev, confirmed: true, meals: nextMeals };
         });
@@ -646,7 +646,6 @@
       };
 
       const handleClaimMealRole = async (eventId, mealId, roleType) => {
-        // roleType: "cook" | "buyer"
         const personKey = roleType === "cook" ? "cookPerson" : "buyerPerson";
         const familyKey = roleType === "cook" ? "cookFamily" : "buyerFamily";
 
@@ -656,7 +655,6 @@
             if (ml.id !== mealId) return ml;
             const isMine = ml[familyKey] === currentFamily.name;
             if (isMine) {
-              // Desapuntar-se i deixar-lo lliure per a un altre
               return { ...ml, [personKey]: "", [familyKey]: "" };
             }
             return { ...ml, [personKey]: currentActorLabel, [familyKey]: currentFamily.name };
@@ -722,13 +720,10 @@
           timeLine,
           ev.location ? `📍 *Lloc:* ${ev.location}` : "",
           senderFamilyName ? `👨‍👩‍👧‍👦 *Organitza:* ${senderFamilyName}` : "",
-          attendeeGroups.length > 0 ? `✅ *Apuntats:*
-${attendeeGroups.join("
-")}` : ""
+          attendeeGroups.length > 0 ? `✅ *Apuntats:*\n${attendeeGroups.join("\n")}` : ""
         ]
           .filter(Boolean)
-          .join("
-");
+          .join("\n");
       };
 
       const handleNotifyGroup = (ev) => {
@@ -1158,7 +1153,7 @@ ${attendeeGroups.join("
                           React.createElement(
                             "div",
                             { className: "meal-slot-header" },
-                            React.createElement("strong", { style: { fontSize: { fontSize: "0.9rem" }.fontSize } }, ml.slot),
+                            React.createElement("strong", { style: { fontSize: "0.9rem" } }, ml.slot),
                             React.createElement(
                               "button",
                               {
