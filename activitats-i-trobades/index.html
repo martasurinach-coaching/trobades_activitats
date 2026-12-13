@@ -521,6 +521,21 @@
       return list;
     }
 
+    function readCacheJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function writeCacheJson(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (_) {}
+    }
+
     function App() {
       const [firebaseConfig, setFirebaseConfig] = useState(null);
       const [selectedFamilyId, setSelectedFamilyId] = useState(() => {
@@ -540,23 +555,11 @@
       const [activeTab, setActiveTab] = useState("events");
       const [highlightedEventId, setHighlightedEventId] = useState(null);
 
-      const [events, setEvents] = useState([]);
-      const [historyItems, setHistoryItems] = useState(() => {
-        try {
-          const raw = localStorage.getItem("trobades_history_cache");
-          return raw ? JSON.parse(raw) : [];
-        } catch (_) {
-          return [];
-        }
-      });
-      const [notifications, setNotifications] = useState(() => {
-        try {
-          const raw = localStorage.getItem("trobades_notifications_cache");
-          return raw ? JSON.parse(raw) : [];
-        } catch (_) {
-          return [];
-        }
-      });
+      const [events, setEvents] = useState(() => readCacheJson("trobades_events_cache", []));
+      const [archivedSourceIds, setArchivedSourceIds] = useState(() => readCacheJson("trobades_archived_sources", []));
+      const [deletedHistoryIds, setDeletedHistoryIds] = useState(() => readCacheJson("trobades_deleted_history_ids", []));
+      const [historyItems, setHistoryItems] = useState(() => readCacheJson("trobades_history_cache", []));
+      const [notifications, setNotifications] = useState(() => readCacheJson("trobades_notifications_cache", []));
       const [showNotificationsModal, setShowNotificationsModal] = useState(false);
 
       const [pushPermissionState, setPushPermissionState] = useState(() => {
@@ -571,7 +574,6 @@
       const [cookDrafts, setCookDrafts] = useState({});
       const [cookDirtyMap, setCookDirtyMap] = useState({});
 
-      // Modal per crear o modificar activitat/trobada: null | 'create-event' | 'edit-event' | 'join-event'
       const [modalType, setModalType] = useState(null);
       const [targetItem, setTargetItem] = useState(null);
       const [formTitle, setFormTitle] = useState("");
@@ -584,12 +586,10 @@
       const [formIncludeMeals, setFormIncludeMeals] = useState(false);
       const [formDayMeals, setFormDayMeals] = useState({ [TODAY]: [] });
 
-      // Assistència persona per persona
       const [pickedMembers, setPickedMembers] = useState([]);
       const [personMealMap, setPersonMealMap] = useState({});
       const [attendanceNote, setAttendanceNote] = useState("");
 
-      // Estat d'una nova despesa al Tricount
       const [expenseDesc, setExpenseDesc] = useState("");
       const [expenseAmount, setExpenseAmount] = useState("");
       const [expensePayerPerson, setExpensePayerPerson] = useState("");
@@ -614,15 +614,23 @@
       }, [selectedFamilyId, hasChosenFamily]);
 
       useEffect(() => {
-        try {
-          localStorage.setItem("trobades_history_cache", JSON.stringify(historyItems));
-        } catch (_) {}
+        writeCacheJson("trobades_events_cache", events);
+      }, [events]);
+
+      useEffect(() => {
+        writeCacheJson("trobades_archived_sources", archivedSourceIds);
+      }, [archivedSourceIds]);
+
+      useEffect(() => {
+        writeCacheJson("trobades_deleted_history_ids", deletedHistoryIds);
+      }, [deletedHistoryIds]);
+
+      useEffect(() => {
+        writeCacheJson("trobades_history_cache", historyItems);
       }, [historyItems]);
 
       useEffect(() => {
-        try {
-          localStorage.setItem("trobades_notifications_cache", JSON.stringify(notifications.slice(0, 80)));
-        } catch (_) {}
+        writeCacheJson("trobades_notifications_cache", notifications.slice(0, 80));
       }, [notifications]);
 
       const syncAppIconBadge = async (count) => {
@@ -721,11 +729,15 @@
           targetTab: targetTab || "events",
           actorFamily: currentFamily.name,
           createdAt: Date.now(),
-          readBy: []
+          readBy: [],
+          hiddenBy: []
         };
         const nextNotifs = [notif, ...notifications];
         setNotifications(nextNotifs);
-        const nextUnread = nextNotifs.filter((n) => !(Array.isArray(n.readBy) && n.readBy.includes(currentFamily.id))).length;
+        writeCacheJson("trobades_notifications_cache", nextNotifs.slice(0, 80));
+        const nextUnread = nextNotifs.filter(
+          (n) => !(Array.isArray(n.hiddenBy) && n.hiddenBy.includes(currentFamily.id)) && !(Array.isArray(n.readBy) && n.readBy.includes(currentFamily.id))
+        ).length;
         syncAppIconBadge(nextUnread);
 
         if (dbRef) {
@@ -754,11 +766,13 @@
         let rawMeetings = [];
 
         const mergeAndSetEvents = () => {
+          const archivedSet = new Set(readCacheJson("trobades_archived_sources", []));
           const combined = [
             ...rawActivities.map((a) => ({ ...a, kind: a.kind || "activity" })),
             ...rawMeetings.map((m) => ({ ...m, kind: m.kind || "meeting" }))
-          ];
+          ].filter((item) => !archivedSet.has(item.id));
           setEvents(combined);
+          writeCacheJson("trobades_events_cache", combined);
         };
 
         const unsubAct = onSnapshot(collection(db, "activities"), (snap) => {
@@ -771,14 +785,17 @@
         });
         const unsubHist = onSnapshot(collection(db, "historyEvents"), (snap) => {
           const remoteList = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          const deletedSet = new Set(readCacheJson("trobades_deleted_history_ids", []));
           setHistoryItems((prev) => {
             const byId = new Map();
-            prev.forEach((item) => byId.set(item.id, item));
-            remoteList.forEach((item) => byId.set(item.id, item));
+            prev.forEach((item) => {
+              if (!deletedSet.has(item.id)) byId.set(item.id, item);
+            });
+            remoteList.forEach((item) => {
+              if (!deletedSet.has(item.id)) byId.set(item.id, item);
+            });
             const merged = Array.from(byId.values()).sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0));
-            try {
-              localStorage.setItem("trobades_history_cache", JSON.stringify(merged));
-            } catch (_) {}
+            writeCacheJson("trobades_history_cache", merged);
             return merged;
           });
         });
@@ -787,8 +804,15 @@
           setNotifications((prev) => {
             const byId = new Map();
             prev.forEach((item) => byId.set(item.id, item));
-            list.forEach((item) => byId.set(item.id, item));
-            return Array.from(byId.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            list.forEach((item) => {
+              const localItem = byId.get(item.id);
+              const mergedHidden = Array.from(new Set([...(item.hiddenBy || []), ...((localItem && localItem.hiddenBy) || [])]));
+              const mergedRead = Array.from(new Set([...(item.readBy || []), ...((localItem && localItem.readBy) || [])]));
+              byId.set(item.id, { ...item, hiddenBy: mergedHidden, readBy: mergedRead });
+            });
+            const merged = Array.from(byId.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            writeCacheJson("trobades_notifications_cache", merged.slice(0, 80));
+            return merged;
           });
         });
 
@@ -809,7 +833,9 @@
       }, [formStartDate, formEndDate, formDaysMode, modalType]);
 
       const unreadNotifications = notifications.filter(
-        (n) => !(Array.isArray(n.readBy) && n.readBy.includes(currentFamily.id))
+        (n) =>
+          !(Array.isArray(n.hiddenBy) && n.hiddenBy.includes(currentFamily.id)) &&
+          !(Array.isArray(n.readBy) && n.readBy.includes(currentFamily.id))
       );
       const unreadCount = unreadNotifications.length;
 
@@ -826,12 +852,17 @@
       const removeEventDoc = async (item) => {
         if (!dbRef) return;
         const colName = item.kind === "meeting" ? "meetings" : "activities";
-        await dbRef.deleteDoc(dbRef.doc(dbRef.db, colName, item.id));
+        await dbRef.deleteDoc(dbRef.doc(dbRef.db, colName, item.id)).catch(() => {});
       };
 
       const persistHistoryEvent = async (item) => {
         if (!dbRef) return;
         await dbRef.setDoc(dbRef.doc(dbRef.db, "historyEvents", item.id), item, { merge: true });
+      };
+
+      const removeHistoryDoc = async (histId) => {
+        if (!dbRef) return;
+        await dbRef.deleteDoc(dbRef.doc(dbRef.db, "historyEvents", histId)).catch(() => {});
       };
 
       const toggleFormDayMeal = (dateStr, slot) => {
@@ -914,7 +945,11 @@
             tricountClosed: false,
             expenses: []
           };
-          setEvents((prev) => [newItem, ...prev]);
+          setEvents((prev) => {
+            const next = [newItem, ...prev];
+            writeCacheJson("trobades_events_cache", next);
+            return next;
+          });
           await persistEvent(newItem);
           setModalType(null);
           await triggerToastAndPush(
@@ -961,7 +996,11 @@
           meals: nextMeals
         };
 
-        setEvents((prev) => prev.map((ev) => (ev.id === targetItem.id ? updatedItem : ev)));
+        setEvents((prev) => {
+          const next = prev.map((ev) => (ev.id === targetItem.id ? updatedItem : ev));
+          writeCacheJson("trobades_events_cache", next);
+          return next;
+        });
         await persistEvent(updatedItem);
         setModalType(null);
         setTargetItem(null);
@@ -1070,7 +1109,11 @@
           meals: nextMeals
         };
 
-        setEvents((prev) => prev.map((ev) => (ev.id === targetItem.id ? updatedItem : ev)));
+        setEvents((prev) => {
+          const next = prev.map((ev) => (ev.id === targetItem.id ? updatedItem : ev));
+          writeCacheJson("trobades_events_cache", next);
+          return next;
+        });
         await persistEvent(updatedItem);
         setModalType(null);
         setTargetItem(null);
@@ -1082,7 +1125,11 @@
       };
 
       const handleDeleteEvent = async (item) => {
-        setEvents((prev) => prev.filter((ev) => ev.id !== item.id));
+        setEvents((prev) => {
+          const next = prev.filter((ev) => ev.id !== item.id);
+          writeCacheJson("trobades_events_cache", next);
+          return next;
+        });
         await removeEventDoc(item);
         await triggerToastAndPush(
           `${currentFamily.name} ha esborrat "${item.title}".`,
@@ -1092,8 +1139,9 @@
       };
 
       const handleArchiveToHistory = async (item) => {
+        const histId = `hist-${item.id}`;
         const histRecord = {
-          id: `hist-${item.id}`,
+          id: histId,
           sourceId: item.id,
           kind: item.kind || "activity",
           daysMode: item.daysMode || "one",
@@ -1110,21 +1158,49 @@
           meals: (item.meals || []).map((ml) => ({ ...ml, attendeeNames: ml.attendeeNames || [] })),
           archivedAt: Date.now()
         };
+
+        const nextArchivedSources = Array.from(new Set([...archivedSourceIds, item.id]));
+        setArchivedSourceIds(nextArchivedSources);
+        writeCacheJson("trobades_archived_sources", nextArchivedSources);
+
         setHistoryItems((prev) => {
           const byId = new Map();
           [histRecord, ...prev].forEach((rec) => byId.set(rec.id, rec));
           const next = Array.from(byId.values()).sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0));
-          try {
-            localStorage.setItem("trobades_history_cache", JSON.stringify(next));
-          } catch (_) {}
+          writeCacheJson("trobades_history_cache", next);
           return next;
         });
-        setEvents((prev) => prev.filter((ev) => ev.id !== item.id));
+
+        setEvents((prev) => {
+          const next = prev.filter((ev) => ev.id !== item.id);
+          writeCacheJson("trobades_events_cache", next);
+          return next;
+        });
+
         await persistHistoryEvent(histRecord);
         await removeEventDoc(item);
         await triggerToastAndPush(
           `${currentFamily.name} ha passat "${item.title}" a l'Històric.`,
           histRecord.id,
+          "history"
+        );
+      };
+
+      const handleDeleteHistoryItem = async (histItem) => {
+        const nextDeleted = Array.from(new Set([...deletedHistoryIds, histItem.id]));
+        setDeletedHistoryIds(nextDeleted);
+        writeCacheJson("trobades_deleted_history_ids", nextDeleted);
+
+        setHistoryItems((prev) => {
+          const next = prev.filter((h) => h.id !== histItem.id);
+          writeCacheJson("trobades_history_cache", next);
+          return next;
+        });
+
+        await removeHistoryDoc(histItem.id);
+        await triggerToastAndPush(
+          `${currentFamily.name} ha esborrat "${histItem.title}" de l'Històric.`,
+          null,
           "history"
         );
       };
@@ -1172,6 +1248,7 @@
           return { ...ev, meals: nextMeals };
         });
         setEvents(updatedList);
+        writeCacheJson("trobades_events_cache", updatedList);
         setCookDrafts((prev) => ({ ...prev, [mealId]: cleanVal }));
         setCookDirtyMap((prev) => ({ ...prev, [mealId]: false }));
 
@@ -1202,6 +1279,7 @@
         });
 
         setEvents(updatedList);
+        writeCacheJson("trobades_events_cache", updatedList);
         const found = updatedList.find((ev) => ev.id === eventId);
         if (found) await persistEvent(found);
         await triggerToastAndPush(
@@ -1232,6 +1310,7 @@
           return { ...ev, includeMeals: true, meals: nextMeals };
         });
         setEvents(updatedList);
+        writeCacheJson("trobades_events_cache", updatedList);
         const found = updatedList.find((ev) => ev.id === eventId);
         if (found) await persistEvent(found);
         await triggerToastAndPush(
@@ -1248,6 +1327,7 @@
           return { ...ev, meals: nextMeals };
         });
         setEvents(updatedList);
+        writeCacheJson("trobades_events_cache", updatedList);
         const found = updatedList.find((ev) => ev.id === eventId);
         if (found) await persistEvent(found);
         await triggerToastAndPush(
@@ -1293,6 +1373,7 @@
             : item
         );
         setEvents(updatedList);
+        writeCacheJson("trobades_events_cache", updatedList);
         const found = updatedList.find((item) => item.id === ev.id);
         if (found) await persistEvent(found);
 
@@ -1375,6 +1456,7 @@
           return rBy.includes(currentFamily.id) ? n : { ...n, readBy: [...rBy, currentFamily.id] };
         });
         setNotifications(updated);
+        writeCacheJson("trobades_notifications_cache", updated.slice(0, 80));
         syncAppIconBadge(0);
         if (dbRef) {
           await Promise.all(
@@ -1542,11 +1624,11 @@
             React.createElement(
               "div",
               { className: "push-banner" },
-              React.createElement("span", null, "Activa les notificacions push al dispositiu per rebre avisos de canvis."),
+              React.createElement("span", null, "Habilita el dispositiu per rebre notificacions push i el globus de novetats."),
               React.createElement(
                 "button",
                 { type: "button", className: "btn btn-primary", onClick: subscribeDeviceToPush },
-                "Habilitar push"
+                "Habilitar dispositiu"
               )
             ),
 
@@ -2039,6 +2121,7 @@
                 ? React.createElement("div", { className: "card" }, "Encara no hi ha activitats o trobades arxivades a l'Històric.")
                 : historyItems.map((hItem) => {
                     const origOrganizer = hItem.organizerFamily || currentFamily.name;
+                    const isOrigOrganizer = origOrganizer === currentFamily.name;
                     return React.createElement(
                       "div",
                       { key: hItem.id, className: `card ${highlightedEventId === hItem.id ? "highlighted" : ""}` },
@@ -2059,15 +2142,55 @@
                             onClick: () => handleReuseFromHistory(hItem)
                           },
                           "Reutilitzar"
-                        )
+                        ),
+                        isOrigOrganizer &&
+                          React.createElement(
+                            "button",
+                            {
+                              type: "button",
+                              className: "btn btn-danger",
+                              onClick: () => handleDeleteHistoryItem(hItem)
+                            },
+                            "Borrar de l'històric"
+                          )
                       )
                     );
                   })
             )
         ),
 
-        showNotificationsModal &&
-          React.createElement(
+        showNotificationsModal && (() => {
+          const visibleUserNotifs = notifications.filter(
+            (n) => !(Array.isArray(n.hiddenBy) && n.hiddenBy.includes(currentFamily.id))
+          );
+
+          const handleClearMyNotificationsHistory = async () => {
+            const nextList = notifications.map((n) => {
+              const hBy = Array.isArray(n.hiddenBy) ? n.hiddenBy : [];
+              const rBy = Array.isArray(n.readBy) ? n.readBy : [];
+              return {
+                ...n,
+                hiddenBy: hBy.includes(currentFamily.id) ? hBy : [...hBy, currentFamily.id],
+                readBy: rBy.includes(currentFamily.id) ? rBy : [...rBy, currentFamily.id]
+              };
+            });
+            setNotifications(nextList);
+            writeCacheJson("trobades_notifications_cache", nextList.slice(0, 80));
+            syncAppIconBadge(0);
+            if (dbRef) {
+              await Promise.all(
+                nextList.map((n) =>
+                  dbRef.setDoc(
+                    dbRef.doc(dbRef.db, "notifications", n.id),
+                    { hiddenBy: n.hiddenBy || [], readBy: n.readBy || [] },
+                    { merge: true }
+                  ).catch(() => {})
+                )
+              );
+            }
+          };
+
+          return React.createElement(
             "div",
             { className: "modal-backdrop", onClick: () => setShowNotificationsModal(false) },
             React.createElement(
@@ -2075,13 +2198,23 @@
               { className: "modal-card", onClick: (e) => e.stopPropagation() },
               React.createElement(
                 "div",
-                { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+                { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
                 React.createElement("h3", { style: { margin: 0 } }, "Notificacions"),
-                React.createElement("button", { type: "button", className: "btn btn-soft", onClick: () => setShowNotificationsModal(false) }, "Tanca")
+                React.createElement(
+                  "div",
+                  { style: { display: "flex", gap: 6 } },
+                  visibleUserNotifs.length > 0 &&
+                    React.createElement(
+                      "button",
+                      { type: "button", className: "btn btn-danger", onClick: handleClearMyNotificationsHistory },
+                      "Esborra el meu historial"
+                    ),
+                  React.createElement("button", { type: "button", className: "btn btn-soft", onClick: () => setShowNotificationsModal(false) }, "Tanca")
+                )
               ),
-              notifications.length === 0
-                ? React.createElement("div", { style: { fontSize: "0.84rem", color: "var(--text-muted)" } }, "No hi ha notificacions.")
-                : notifications.map((n) => {
+              visibleUserNotifs.length === 0
+                ? React.createElement("div", { style: { fontSize: "0.84rem", color: "var(--text-muted)" } }, "No tens notificacions pendents.")
+                : visibleUserNotifs.map((n) => {
                     const isUnread = !(Array.isArray(n.readBy) && n.readBy.includes(currentFamily.id));
                     return React.createElement(
                       "button",
@@ -2100,7 +2233,8 @@
                     );
                   })
             )
-          ),
+          );
+        })(),
 
         modalType &&
           React.createElement(
