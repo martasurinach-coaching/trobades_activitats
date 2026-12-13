@@ -79,13 +79,13 @@
     }
     .brand-logo-wrap {
       position: relative;
-      width: 36px;
-      height: 36px;
+      width: 38px;
+      height: 38px;
       flex-shrink: 0;
     }
     .brand-logo {
-      width: 36px;
-      height: 36px;
+      width: 38px;
+      height: 38px;
       border-radius: 10px;
       display: block;
     }
@@ -93,19 +93,20 @@
       position: absolute;
       top: -6px;
       right: -6px;
-      min-width: 18px;
-      height: 18px;
+      min-width: 19px;
+      height: 19px;
       padding: 0 4px;
       border-radius: 999px;
       background: #ef4444;
       color: #fff;
-      font-size: 0.68rem;
+      font-size: 0.7rem;
       font-weight: 700;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       line-height: 1;
       border: 1.5px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
     }
     .brand-text {
       min-width: 0;
@@ -227,6 +228,20 @@
     .card.highlighted {
       border: 2px solid var(--sea-mid);
       box-shadow: 0 0 0 3px rgba(22, 121, 184, 0.18);
+    }
+    .push-banner {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #78350f;
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      font-weight: 600;
     }
     .field-group {
       display: flex;
@@ -363,7 +378,7 @@
       backdrop-filter: blur(14px);
       border-top: 1px solid var(--border-soft);
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       padding: 6px 2px calc(8px + env(safe-area-inset-bottom));
       z-index: 40;
       box-shadow: 0 -4px 16px rgba(11, 79, 122, 0.1);
@@ -376,11 +391,11 @@
       align-items: center;
       justify-content: center;
       gap: 2px;
-      font-size: 0.62rem;
+      font-size: 0.66rem;
       font-weight: 600;
       color: var(--text-muted);
       cursor: pointer;
-      padding: 5px 1px;
+      padding: 5px 2px;
       border-radius: 10px;
       min-width: 0;
     }
@@ -463,7 +478,6 @@
       { id: "events", label: "Activitats", icon: "🌿" },
       { id: "meals", label: "Àpats", icon: "🍷" },
       { id: "tricount", label: "Tricount", icon: "💶" },
-      { id: "planner", label: "Planificador", icon: "🗓️" },
       { id: "history", label: "Històric", icon: "📜" }
     ];
 
@@ -495,6 +509,7 @@
             date: dt,
             slot,
             whatToCook: "",
+            cookSaved: false,
             cookPerson: "",
             cookFamily: "",
             buyerPerson: "",
@@ -526,7 +541,14 @@
       const [highlightedEventId, setHighlightedEventId] = useState(null);
 
       const [events, setEvents] = useState([]);
-      const [historyItems, setHistoryItems] = useState([]);
+      const [historyItems, setHistoryItems] = useState(() => {
+        try {
+          const raw = localStorage.getItem("trobades_history_cache");
+          return raw ? JSON.parse(raw) : [];
+        } catch (_) {
+          return [];
+        }
+      });
       const [notifications, setNotifications] = useState(() => {
         try {
           const raw = localStorage.getItem("trobades_notifications_cache");
@@ -537,35 +559,30 @@
       });
       const [showNotificationsModal, setShowNotificationsModal] = useState(false);
 
+      const [pushPermissionState, setPushPermissionState] = useState(() => {
+        if ("Notification" in window) return Notification.permission;
+        return "unsupported";
+      });
+
       const [statusToast, setStatusToast] = useState("");
       const [notifyingId, setNotifyingId] = useState(null);
       const [expandedMealEventId, setExpandedMealEventId] = useState(null);
       const [selectedTricountEventId, setSelectedTricountEventId] = useState(null);
       const [cookDrafts, setCookDrafts] = useState({});
+      const [cookDirtyMap, setCookDirtyMap] = useState({});
 
-      // Formulari del Planificador
-      const [planTitle, setPlanTitle] = useState("");
-      const [planDaysMode, setPlanDaysMode] = useState("one");
-      const [planStartDate, setPlanStartDate] = useState(TODAY);
-      const [planEndDate, setPlanEndDate] = useState(TODAY);
-      const [planStartTime, setPlanStartTime] = useState("11:00");
-      const [planEndTime, setPlanEndTime] = useState("13:00");
-      const [planLocation, setPlanLocation] = useState("");
-      const [planIncludeMeals, setPlanIncludeMeals] = useState(false);
-      const [planDayMeals, setPlanDayMeals] = useState({ [TODAY]: [] });
-
-      // Modal d'edició o assistència: null | 'edit-event' | 'join-event'
+      // Modal per crear o modificar activitat/trobada: null | 'create-event' | 'edit-event' | 'join-event'
       const [modalType, setModalType] = useState(null);
       const [targetItem, setTargetItem] = useState(null);
-      const [editTitle, setEditTitle] = useState("");
-      const [editDaysMode, setEditDaysMode] = useState("one");
-      const [editStartDate, setEditStartDate] = useState(TODAY);
-      const [editEndDate, setEditEndDate] = useState(TODAY);
-      const [editStartTime, setEditStartTime] = useState("11:00");
-      const [editEndTime, setEditEndTime] = useState("13:00");
-      const [editLocation, setEditLocation] = useState("");
-      const [editIncludeMeals, setEditIncludeMeals] = useState(false);
-      const [editDayMeals, setEditDayMeals] = useState({});
+      const [formTitle, setFormTitle] = useState("");
+      const [formDaysMode, setFormDaysMode] = useState("one");
+      const [formStartDate, setFormStartDate] = useState(TODAY);
+      const [formEndDate, setFormEndDate] = useState(TODAY);
+      const [formStartTime, setFormStartTime] = useState("11:00");
+      const [formEndTime, setFormEndTime] = useState("13:00");
+      const [formLocation, setFormLocation] = useState("");
+      const [formIncludeMeals, setFormIncludeMeals] = useState(false);
+      const [formDayMeals, setFormDayMeals] = useState({ [TODAY]: [] });
 
       // Assistència persona per persona
       const [pickedMembers, setPickedMembers] = useState([]);
@@ -584,6 +601,12 @@
       const currentActorLabel = `${currentFamily.members[0]} (${currentFamily.name})`;
 
       useEffect(() => {
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.register("/sw.js").catch(() => {});
+        }
+      }, []);
+
+      useEffect(() => {
         try {
           localStorage.setItem("trobades_selected_family_id", selectedFamilyId);
           localStorage.setItem("trobades_has_chosen_family", hasChosenFamily ? "1" : "0");
@@ -592,9 +615,102 @@
 
       useEffect(() => {
         try {
-          localStorage.setItem("trobades_notifications_cache", JSON.stringify(notifications.slice(0, 60)));
+          localStorage.setItem("trobades_history_cache", JSON.stringify(historyItems));
+        } catch (_) {}
+      }, [historyItems]);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem("trobades_notifications_cache", JSON.stringify(notifications.slice(0, 80)));
         } catch (_) {}
       }, [notifications]);
+
+      const syncAppIconBadge = async (count) => {
+        const safeCount = Math.max(0, Number(count || 0));
+        try {
+          if ("setAppBadge" in navigator) {
+            if (safeCount > 0) {
+              await navigator.setAppBadge(safeCount);
+            } else if ("clearAppBadge" in navigator) {
+              await navigator.clearAppBadge();
+            }
+          }
+        } catch (_) {}
+        if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: "SET_BADGE", count: safeCount });
+        }
+      };
+
+      const subscribeDeviceToPush = async () => {
+        if (!("Notification" in window)) return;
+        try {
+          const perm = await Notification.requestPermission();
+          setPushPermissionState(perm);
+          if (perm !== "granted") return;
+
+          if ("serviceWorker" in navigator) {
+            const reg = await navigator.serviceWorker.ready;
+            const vapidKey = firebaseConfig && firebaseConfig.vapidPublicKey;
+            if (vapidKey && reg && reg.pushManager) {
+              const sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: vapidKey
+              }).catch(() => null);
+              if (sub && dbRef) {
+                const subId = `sub-${currentFamily.id}-${btoa(sub.endpoint).slice(-16).replace(/[^a-zA-Z0-9]/g, "")}`;
+                await dbRef.setDoc(
+                  dbRef.doc(dbRef.db, "pushSubscriptions", subId),
+                  { familyId: currentFamily.id, subscription: JSON.parse(JSON.stringify(sub)), updatedAt: Date.now() },
+                  { merge: true }
+                ).catch(() => {});
+              }
+            }
+          }
+        } catch (_) {}
+      };
+
+      const sendPushToDevices = async (text, targetTab, targetEventId, nextUnreadCount) => {
+        if ("Notification" in window && Notification.permission === "granted") {
+          try {
+            if ("serviceWorker" in navigator) {
+              const reg = await navigator.serviceWorker.ready;
+              await reg.showNotification("Activitats i Trobades", {
+                body: text,
+                icon: "/icon.svg",
+                badge: "/icon.svg",
+                data: { url: `${APP_URL}/?tab=${encodeURIComponent(targetTab || "events")}&eventId=${encodeURIComponent(targetEventId || "")}` }
+              });
+            } else {
+              new Notification("Activitats i Trobades", { body: text, icon: "/icon.svg" });
+            }
+          } catch (_) {}
+        }
+
+        let subsList = [];
+        if (dbRef) {
+          try {
+            const snap = await new Promise((resolve) => {
+              const unsub = dbRef.onSnapshot(dbRef.collection(dbRef.db, "pushSubscriptions"), (s) => {
+                unsub();
+                resolve(s);
+              });
+            });
+            subsList = snap.docs.map((d) => d.data().subscription).filter(Boolean);
+          } catch (_) {}
+        }
+
+        fetch("/api/push-notify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: "Activitats i Trobades",
+            body: text,
+            url: `${APP_URL}/?tab=${encodeURIComponent(targetTab || "events")}&eventId=${encodeURIComponent(targetEventId || "")}`,
+            badgeCount: nextUnreadCount,
+            subscriptions: subsList
+          })
+        }).catch(() => {});
+      };
 
       const triggerToastAndPush = async (text, targetEventId = null, targetTab = "events") => {
         setStatusToast(text);
@@ -607,29 +723,15 @@
           createdAt: Date.now(),
           readBy: []
         };
-        setNotifications((prev) => {
-          const next = [notif, ...prev];
-          try {
-            localStorage.setItem("trobades_notifications_cache", JSON.stringify(next.slice(0, 60)));
-          } catch (_) {}
-          return next;
-        });
+        const nextNotifs = [notif, ...notifications];
+        setNotifications(nextNotifs);
+        const nextUnread = nextNotifs.filter((n) => !(Array.isArray(n.readBy) && n.readBy.includes(currentFamily.id))).length;
+        syncAppIconBadge(nextUnread);
+
         if (dbRef) {
           await dbRef.setDoc(dbRef.doc(dbRef.db, "notifications", notif.id), notif, { merge: true }).catch(() => {});
         }
-        if ("Notification" in window && Notification.permission === "granted") {
-          try {
-            new Notification("Activitats i Trobades", { body: text, icon: "/icon.svg" });
-          } catch (_) {}
-        }
-      };
-
-      const requestPushPermissionIfNeeded = async () => {
-        if ("Notification" in window && Notification.permission === "default") {
-          try {
-            await Notification.requestPermission();
-          } catch (_) {}
-        }
+        await sendPushToDevices(text, targetTab, targetEventId, nextUnread);
       };
 
       useEffect(() => {
@@ -668,17 +770,24 @@
           mergeAndSetEvents();
         });
         const unsubHist = onSnapshot(collection(db, "historyEvents"), (snap) => {
-          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0));
-          setHistoryItems(list);
+          const remoteList = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setHistoryItems((prev) => {
+            const byId = new Map();
+            prev.forEach((item) => byId.set(item.id, item));
+            remoteList.forEach((item) => byId.set(item.id, item));
+            const merged = Array.from(byId.values()).sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0));
+            try {
+              localStorage.setItem("trobades_history_cache", JSON.stringify(merged));
+            } catch (_) {}
+            return merged;
+          });
         });
         const unsubNotif = onSnapshot(collection(db, "notifications"), (snap) => {
-          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
           setNotifications((prev) => {
             const byId = new Map();
+            prev.forEach((item) => byId.set(item.id, item));
             list.forEach((item) => byId.set(item.id, item));
-            prev.forEach((item) => {
-              if (!byId.has(item.id)) byId.set(item.id, item);
-            });
             return Array.from(byId.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
           });
         });
@@ -687,20 +796,9 @@
       }, [firebaseConfig]);
 
       useEffect(() => {
-        const dates = enumerateDates(planStartDate, planDaysMode === "multi" ? planEndDate : planStartDate);
-        setPlanDayMeals((prev) => {
-          const next = {};
-          dates.forEach((d) => {
-            next[d] = Array.isArray(prev[d]) ? prev[d] : [];
-          });
-          return next;
-        });
-      }, [planStartDate, planEndDate, planDaysMode]);
-
-      useEffect(() => {
-        if (modalType === "edit-event") {
-          const dates = enumerateDates(editStartDate, editDaysMode === "multi" ? editEndDate : editStartDate);
-          setEditDayMeals((prev) => {
+        if (modalType === "create-event" || modalType === "edit-event") {
+          const dates = enumerateDates(formStartDate, formDaysMode === "multi" ? formEndDate : formStartDate);
+          setFormDayMeals((prev) => {
             const next = {};
             dates.forEach((d) => {
               next[d] = Array.isArray(prev[d]) ? prev[d] : [];
@@ -708,7 +806,16 @@
             return next;
           });
         }
-      }, [editStartDate, editEndDate, editDaysMode, modalType]);
+      }, [formStartDate, formEndDate, formDaysMode, modalType]);
+
+      const unreadNotifications = notifications.filter(
+        (n) => !(Array.isArray(n.readBy) && n.readBy.includes(currentFamily.id))
+      );
+      const unreadCount = unreadNotifications.length;
+
+      useEffect(() => {
+        syncAppIconBadge(unreadCount);
+      }, [unreadCount]);
 
       const persistEvent = async (item) => {
         if (!dbRef) return;
@@ -727,13 +834,8 @@
         await dbRef.setDoc(dbRef.doc(dbRef.db, "historyEvents", item.id), item, { merge: true });
       };
 
-      const removeHistoryDoc = async (histId) => {
-        if (!dbRef) return;
-        await dbRef.deleteDoc(dbRef.doc(dbRef.db, "historyEvents", histId)).catch(() => {});
-      };
-
-      const togglePlanDayMeal = (dateStr, slot) => {
-        setPlanDayMeals((prev) => {
+      const toggleFormDayMeal = (dateStr, slot) => {
+        setFormDayMeals((prev) => {
           const cur = Array.isArray(prev[dateStr]) ? prev[dateStr] : [];
           const exists = cur.includes(slot);
           return {
@@ -743,71 +845,18 @@
         });
       };
 
-      const toggleEditDayMeal = (dateStr, slot) => {
-        setEditDayMeals((prev) => {
-          const cur = Array.isArray(prev[dateStr]) ? prev[dateStr] : [];
-          const exists = cur.includes(slot);
-          return {
-            ...prev,
-            [dateStr]: exists ? cur.filter((s) => s !== slot) : [...cur, slot]
-          };
-        });
-      };
-
-      const resetPlannerForm = () => {
-        setPlanTitle("");
-        setPlanDaysMode("one");
-        setPlanStartDate(TODAY);
-        setPlanEndDate(TODAY);
-        setPlanStartTime("11:00");
-        setPlanEndTime("13:00");
-        setPlanLocation("");
-        setPlanIncludeMeals(false);
-        setPlanDayMeals({ [TODAY]: [] });
-      };
-
-      const handleCancelPlanner = () => {
-        resetPlannerForm();
-        setStatusToast("S'ha cancel·lat i netejat el formulari del Planificador.");
-      };
-
-      const handleSavePlanner = async (e) => {
-        e.preventDefault();
-        if (!planTitle.trim()) return;
-        const isMulti = planDaysMode === "multi";
-        const resolvedEndDate = isMulti ? (planEndDate || planStartDate) : planStartDate;
-        const id = `${isMulti ? "meet" : "act"}-${Date.now()}`;
-        const meals = planIncludeMeals ? buildMealsFromDayConfig(planDayMeals, planStartDate, resolvedEndDate) : [];
-
-        const newItem = {
-          id,
-          kind: isMulti ? "meeting" : "activity",
-          daysMode: isMulti ? "multi" : "one",
-          organizerFamily: currentFamily.name,
-          title: planTitle.trim(),
-          startDate: planStartDate,
-          endDate: resolvedEndDate,
-          startTime: planStartTime,
-          endTime: planEndTime,
-          time: planStartTime ? `${planStartTime}${planEndTime ? ` - ${planEndTime}` : ""}` : "",
-          location: planLocation.trim(),
-          attendees: { [currentFamily.name]: [...currentFamily.members] },
-          attendanceNotes: {},
-          includeMeals: Boolean(planIncludeMeals),
-          meals,
-          tricountClosed: false,
-          expenses: []
-        };
-
-        setEvents((prev) => [newItem, ...prev]);
-        await persistEvent(newItem);
-        resetPlannerForm();
-        await triggerToastAndPush(
-          `${currentFamily.name} ha creat l'activitat "${newItem.title}".`,
-          newItem.id,
-          "events"
-        );
-        setActiveTab("events");
+      const openCreateEventModal = () => {
+        setTargetItem(null);
+        setModalType("create-event");
+        setFormTitle("");
+        setFormDaysMode("one");
+        setFormStartDate(TODAY);
+        setFormEndDate(TODAY);
+        setFormStartTime("11:00");
+        setFormEndTime("13:00");
+        setFormLocation("");
+        setFormIncludeMeals(false);
+        setFormDayMeals({ [TODAY]: [] });
       };
 
       const openEditModal = (item) => {
@@ -826,41 +875,67 @@
 
         setTargetItem(item);
         setModalType("edit-event");
-        setEditTitle(item.title || "");
-        setEditDaysMode(isMulti ? "multi" : "one");
-        setEditStartDate(sDate);
-        setEditEndDate(eDate);
-        setEditStartTime(item.startTime || (item.time ? item.time.split("-")[0].trim() : "11:00"));
-        setEditEndTime(item.endTime || (item.time && item.time.includes("-") ? item.time.split("-")[1].trim() : "13:00"));
-        setEditLocation(item.location || "");
-        setEditIncludeMeals(Boolean(item.includeMeals || (item.meals && item.meals.length > 0)));
-        setEditDayMeals(dayMap);
-        const existing = item.attendees?.[currentFamily.name];
-        setPickedMembers(Array.isArray(existing) ? [...existing] : []);
+        setFormTitle(item.title || "");
+        setFormDaysMode(isMulti ? "multi" : "one");
+        setFormStartDate(sDate);
+        setFormEndDate(eDate);
+        setFormStartTime(item.startTime || (item.time ? item.time.split("-")[0].trim() : "11:00"));
+        setFormEndTime(item.endTime || (item.time && item.time.includes("-") ? item.time.split("-")[1].trim() : "13:00"));
+        setFormLocation(item.location || "");
+        setFormIncludeMeals(Boolean(item.includeMeals || (item.meals && item.meals.length > 0)));
+        setFormDayMeals(dayMap);
       };
 
-      const handleSaveEditEvent = async (e) => {
+      const handleSaveCreateOrEditEvent = async (e) => {
         e.preventDefault();
-        if (!targetItem || !editTitle.trim()) return;
-        const isMulti = editDaysMode === "multi";
-        const resolvedEndDate = isMulti ? (editEndDate || editStartDate) : editStartDate;
+        if (!formTitle.trim()) return;
+        const isMulti = formDaysMode === "multi";
+        const resolvedEndDate = isMulti ? (formEndDate || formStartDate) : formStartDate;
 
-        const nextAttendees = { ...(targetItem.attendees || {}) };
-        if (pickedMembers.length > 0) {
-          nextAttendees[currentFamily.name] = pickedMembers;
-        } else {
-          delete nextAttendees[currentFamily.name];
+        if (modalType === "create-event") {
+          const id = `${isMulti ? "meet" : "act"}-${Date.now()}`;
+          const meals = formIncludeMeals ? buildMealsFromDayConfig(formDayMeals, formStartDate, resolvedEndDate) : [];
+          const newItem = {
+            id,
+            kind: isMulti ? "meeting" : "activity",
+            daysMode: isMulti ? "multi" : "one",
+            organizerFamily: currentFamily.name,
+            title: formTitle.trim(),
+            startDate: formStartDate,
+            endDate: resolvedEndDate,
+            startTime: formStartTime,
+            endTime: formEndTime,
+            time: formStartTime ? `${formStartTime}${formEndTime ? ` - ${formEndTime}` : ""}` : "",
+            location: formLocation.trim(),
+            attendees: { [currentFamily.name]: [...currentFamily.members] },
+            attendanceNotes: {},
+            includeMeals: Boolean(formIncludeMeals),
+            meals,
+            tricountClosed: false,
+            expenses: []
+          };
+          setEvents((prev) => [newItem, ...prev]);
+          await persistEvent(newItem);
+          setModalType(null);
+          await triggerToastAndPush(
+            `${currentFamily.name} ha creat l'activitat "${newItem.title}".`,
+            newItem.id,
+            "events"
+          );
+          return;
         }
 
+        if (!targetItem) return;
         let nextMeals = [];
-        if (editIncludeMeals) {
-          const built = buildMealsFromDayConfig(editDayMeals, editStartDate, resolvedEndDate);
+        if (formIncludeMeals) {
+          const built = buildMealsFromDayConfig(formDayMeals, formStartDate, resolvedEndDate);
           nextMeals = built.map((b) => {
-            const prevMatch = (targetItem.meals || []).find((old) => (old.date || editStartDate) === b.date && old.slot === b.slot);
+            const prevMatch = (targetItem.meals || []).find((old) => (old.date || formStartDate) === b.date && old.slot === b.slot);
             return prevMatch
               ? {
                   ...b,
                   whatToCook: prevMatch.whatToCook || "",
+                  cookSaved: Boolean(prevMatch.cookSaved),
                   cookPerson: prevMatch.cookPerson || "",
                   cookFamily: prevMatch.cookFamily || "",
                   buyerPerson: prevMatch.buyerPerson || "",
@@ -875,15 +950,14 @@
           ...targetItem,
           kind: isMulti ? "meeting" : "activity",
           daysMode: isMulti ? "multi" : "one",
-          title: editTitle.trim(),
-          startDate: editStartDate,
+          title: formTitle.trim(),
+          startDate: formStartDate,
           endDate: resolvedEndDate,
-          startTime: editStartTime,
-          endTime: editEndTime,
-          time: editStartTime ? `${editStartTime}${editEndTime ? ` - ${editEndTime}` : ""}` : "",
-          location: editLocation.trim(),
-          attendees: nextAttendees,
-          includeMeals: Boolean(editIncludeMeals),
+          startTime: formStartTime,
+          endTime: formEndTime,
+          time: formStartTime ? `${formStartTime}${formEndTime ? ` - ${formEndTime}` : ""}` : "",
+          location: formLocation.trim(),
+          includeMeals: Boolean(formIncludeMeals),
           meals: nextMeals
         };
 
@@ -1019,7 +1093,7 @@
 
       const handleArchiveToHistory = async (item) => {
         const histRecord = {
-          id: `hist-${item.id}-${Date.now()}`,
+          id: `hist-${item.id}`,
           sourceId: item.id,
           kind: item.kind || "activity",
           daysMode: item.daysMode || "one",
@@ -1036,23 +1110,21 @@
           meals: (item.meals || []).map((ml) => ({ ...ml, attendeeNames: ml.attendeeNames || [] })),
           archivedAt: Date.now()
         };
-        setHistoryItems((prev) => [histRecord, ...prev]);
+        setHistoryItems((prev) => {
+          const byId = new Map();
+          [histRecord, ...prev].forEach((rec) => byId.set(rec.id, rec));
+          const next = Array.from(byId.values()).sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0));
+          try {
+            localStorage.setItem("trobades_history_cache", JSON.stringify(next));
+          } catch (_) {}
+          return next;
+        });
         setEvents((prev) => prev.filter((ev) => ev.id !== item.id));
         await persistHistoryEvent(histRecord);
         await removeEventDoc(item);
         await triggerToastAndPush(
           `${currentFamily.name} ha passat "${item.title}" a l'Històric.`,
           histRecord.id,
-          "history"
-        );
-      };
-
-      const handleDeleteHistoryItem = async (histItem) => {
-        setHistoryItems((prev) => prev.filter((h) => h.id !== histItem.id));
-        await removeHistoryDoc(histItem.id);
-        await triggerToastAndPush(
-          `${currentFamily.name} ha esborrat "${histItem.title}" de l'Històric.`,
-          null,
           "history"
         );
       };
@@ -1071,32 +1143,42 @@
           if (!dayMap[d].includes(ml.slot)) dayMap[d].push(ml.slot);
         });
 
-        setPlanTitle(histItem.title || "");
-        setPlanDaysMode(isMulti ? "multi" : "one");
-        setPlanStartDate(sDate);
-        setPlanEndDate(eDate);
-        setPlanStartTime(histItem.startTime || "11:00");
-        setPlanEndTime(histItem.endTime || "13:00");
-        setPlanLocation(histItem.location || "");
-        setPlanIncludeMeals(Boolean(histItem.includeMeals || (histItem.meals && histItem.meals.length > 0)));
-        setPlanDayMeals(dayMap);
-        setActiveTab("planner");
-        setStatusToast(`Reutilitzant "${histItem.title}" amb ${currentFamily.name} com a organitzador (sense Tricount). Prem Guardar per publicar-la.`);
+        setTargetItem(null);
+        setModalType("create-event");
+        setFormTitle(histItem.title || "");
+        setFormDaysMode(isMulti ? "multi" : "one");
+        setFormStartDate(sDate);
+        setFormEndDate(eDate);
+        setFormStartTime(histItem.startTime || "11:00");
+        setFormEndTime(histItem.endTime || "13:00");
+        setFormLocation(histItem.location || "");
+        setFormIncludeMeals(Boolean(histItem.includeMeals || (histItem.meals && histItem.meals.length > 0)));
+        setFormDayMeals(dayMap);
+        setStatusToast(`Reutilitzant "${histItem.title}" amb ${currentFamily.name} com a organitzador (sense Tricount).`);
+      };
+
+      const handleCookInputChange = (mealId, val) => {
+        setCookDrafts((prev) => ({ ...prev, [mealId]: val }));
+        setCookDirtyMap((prev) => ({ ...prev, [mealId]: true }));
       };
 
       const handleSaveWhatToCook = async (eventId, mealId, val) => {
+        const cleanVal = String(val || "");
         const updatedList = events.map((ev) => {
           if (ev.id !== eventId) return ev;
           const nextMeals = (ev.meals || []).map((ml) =>
-            ml.id === mealId ? { ...ml, whatToCook: val } : ml
+            ml.id === mealId ? { ...ml, whatToCook: cleanVal, cookSaved: true } : ml
           );
           return { ...ev, meals: nextMeals };
         });
         setEvents(updatedList);
+        setCookDrafts((prev) => ({ ...prev, [mealId]: cleanVal }));
+        setCookDirtyMap((prev) => ({ ...prev, [mealId]: false }));
+
         const found = updatedList.find((ev) => ev.id === eventId);
         if (found) await persistEvent(found);
         await triggerToastAndPush(
-          `${currentFamily.name} ha actualitzat "Què cuinaràs?" a "${found ? found.title : "activitat"}".`,
+          `${currentFamily.name} ha guardat "Què cuinaràs?" a "${found ? found.title : "activitat"}".`,
           eventId,
           "meals"
         );
@@ -1139,6 +1221,7 @@
               date: dateStr || ev.startDate,
               slot,
               whatToCook: "",
+              cookSaved: false,
               cookPerson: "",
               cookFamily: "",
               buyerPerson: "",
@@ -1292,6 +1375,7 @@
           return rBy.includes(currentFamily.id) ? n : { ...n, readBy: [...rBy, currentFamily.id] };
         });
         setNotifications(updated);
+        syncAppIconBadge(0);
         if (dbRef) {
           await Promise.all(
             updated.map((n) =>
@@ -1312,11 +1396,6 @@
           setTimeout(() => setHighlightedEventId(null), 3500);
         }
       };
-
-      const unreadNotifications = notifications.filter(
-        (n) => !(Array.isArray(n.readBy) && n.readBy.includes(currentFamily.id))
-      );
-      const unreadCount = unreadNotifications.length;
 
       if (!hasChosenFamily) {
         return React.createElement(
@@ -1371,7 +1450,7 @@
                       onClick: () => {
                         setSelectedFamilyId(fam.id);
                         setHasChosenFamily(true);
-                        requestPushPermissionIfNeeded();
+                        subscribeDeviceToPush();
                       }
                     },
                     React.createElement("div", { style: { fontWeight: 700, fontSize: "0.95rem" } }, fam.name),
@@ -1459,6 +1538,18 @@
           "main",
           { className: "main-content" },
 
+          "Notification" in window && pushPermissionState !== "granted" &&
+            React.createElement(
+              "div",
+              { className: "push-banner" },
+              React.createElement("span", null, "Activa les notificacions push al dispositiu per rebre avisos de canvis."),
+              React.createElement(
+                "button",
+                { type: "button", className: "btn btn-primary", onClick: subscribeDeviceToPush },
+                "Habilitar push"
+              )
+            ),
+
           statusToast && React.createElement("div", { className: "toast-banner" }, statusToast),
 
           activeTab === "events" &&
@@ -1472,17 +1563,15 @@
                 React.createElement(
                   "button",
                   {
+                    type: "button",
                     className: "btn btn-primary",
-                    onClick: () => {
-                      resetPlannerForm();
-                      setActiveTab("planner");
-                    }
+                    onClick: openCreateEventModal
                   },
                   "+ Nova activitat"
                 )
               ),
               events.length === 0
-                ? React.createElement("div", { className: "card" }, "Encara no hi ha activitats actives. Ves a Planificador per crear-ne una.")
+                ? React.createElement("div", { className: "card" }, "Encara no hi ha activitats actives. Fes clic a + Nova activitat per crear-ne una.")
                 : events.map((ev) => {
                     const isMulti = ev.daysMode === "multi" || ev.kind === "meeting" || (ev.endDate && ev.endDate !== ev.startDate);
                     const datePart = isMulti && ev.endDate && ev.endDate !== ev.startDate
@@ -1549,7 +1638,7 @@
               null,
               React.createElement("h2", { style: { margin: 0, fontSize: "1.08rem" } }, "Àpats"),
               mealEvents.length === 0
-                ? React.createElement("div", { className: "card" }, "Quan marquis Àpats: Sí al Planificador, l'activitat o trobada apareixerà aquí.")
+                ? React.createElement("div", { className: "card" }, "Quan marquis Àpats: Sí en crear o modificar una activitat, apareixerà aquí.")
                 : mealEvents.map((ev) => {
                     const isExpanded = expandedMealEventId === ev.id;
                     const organizer = ev.organizerFamily || Object.keys(ev.attendees || {})[0] || currentFamily.name;
@@ -1603,6 +1692,8 @@
                                     const isBuyerMine = ml.buyerFamily === currentFamily.name;
                                     const mealPeople = Array.isArray(ml.attendeeNames) ? ml.attendeeNames : [];
                                     const draftCookVal = cookDrafts[ml.id] !== undefined ? cookDrafts[ml.id] : (ml.whatToCook || "");
+                                    const isDirty = Boolean(cookDirtyMap[ml.id]);
+                                    const isSavedGreen = Boolean(ml.cookSaved) && !isDirty && Boolean(ml.whatToCook);
 
                                     return React.createElement(
                                       "div",
@@ -1640,16 +1731,16 @@
                                                 className: "input",
                                                 placeholder: "Escriu què es cuinarà...",
                                                 value: draftCookVal,
-                                                onChange: (e) => setCookDrafts((prev) => ({ ...prev, [ml.id]: e.target.value }))
+                                                onChange: (e) => handleCookInputChange(ml.id, e.target.value)
                                               }),
                                               React.createElement(
                                                 "button",
                                                 {
                                                   type: "button",
-                                                  className: "btn btn-primary",
+                                                  className: `btn ${isSavedGreen ? "btn-vine" : "btn-primary"}`,
                                                   onClick: () => handleSaveWhatToCook(ev.id, ml.id, draftCookVal)
                                                 },
-                                                ml.whatToCook ? "Modificar" : "Guardar"
+                                                isSavedGreen ? "Guardat" : "Guardar"
                                               )
                                             )
                                           : React.createElement(
@@ -1939,203 +2030,6 @@
                   })()
             ),
 
-          activeTab === "planner" &&
-            React.createElement(
-              "form",
-              { className: "card", style: { display: "flex", flexDirection: "column", gap: 12 }, onSubmit: handleSavePlanner },
-              React.createElement("h2", { style: { margin: 0, fontSize: "1.08rem" } }, "Planificador"),
-
-              React.createElement(
-                "div",
-                { className: "field-group" },
-                React.createElement("label", { className: "field-label" }, "1. Nom activitat / trobada"),
-                React.createElement("input", {
-                  className: "input",
-                  placeholder: "Ex: Calçotada, Cap de setmana a Begur...",
-                  value: planTitle,
-                  onChange: (e) => setPlanTitle(e.target.value),
-                  required: true
-                })
-              ),
-
-              React.createElement(
-                "div",
-                { className: "field-group" },
-                React.createElement("label", { className: "field-label" }, "2. Dies activitat (un o més dies)"),
-                React.createElement(
-                  "div",
-                  { className: "toggle-row" },
-                  React.createElement(
-                    "button",
-                    {
-                      type: "button",
-                      className: `chip ${planDaysMode === "one" ? "active" : ""}`,
-                      onClick: () => {
-                        setPlanDaysMode("one");
-                        setPlanEndDate(planStartDate);
-                      }
-                    },
-                    "Un dia"
-                  ),
-                  React.createElement(
-                    "button",
-                    {
-                      type: "button",
-                      className: `chip ${planDaysMode === "multi" ? "active" : ""}`,
-                      onClick: () => setPlanDaysMode("multi")
-                    },
-                    "Més d'un dia"
-                  )
-                ),
-                planDaysMode === "one"
-                  ? React.createElement("input", {
-                      type: "date",
-                      className: "input",
-                      value: planStartDate,
-                      onChange: (e) => {
-                        setPlanStartDate(e.target.value);
-                        setPlanEndDate(e.target.value);
-                      }
-                    })
-                  : React.createElement(
-                      "div",
-                      { className: "grid-2" },
-                      React.createElement(
-                        "div",
-                        { className: "field-group" },
-                        React.createElement("span", { style: { fontSize: "0.75rem", color: "var(--text-muted)" } }, "Data inici"),
-                        React.createElement("input", {
-                          type: "date",
-                          className: "input",
-                          value: planStartDate,
-                          onChange: (e) => setPlanStartDate(e.target.value)
-                        })
-                      ),
-                      React.createElement(
-                        "div",
-                        { className: "field-group" },
-                        React.createElement("span", { style: { fontSize: "0.75rem", color: "var(--text-muted)" } }, "Data fi"),
-                        React.createElement("input", {
-                          type: "date",
-                          className: "input",
-                          value: planEndDate,
-                          onChange: (e) => setPlanEndDate(e.target.value)
-                        })
-                      )
-                    )
-              ),
-
-              React.createElement(
-                "div",
-                { className: "field-group" },
-                React.createElement("label", { className: "field-label" }, "3. Hora d'inici i hora de fi"),
-                React.createElement(
-                  "div",
-                  { className: "grid-2" },
-                  React.createElement(
-                    "div",
-                    { className: "field-group" },
-                    React.createElement("span", { style: { fontSize: "0.75rem", color: "var(--text-muted)" } }, "Hora d'inici"),
-                    React.createElement("input", {
-                      type: "time",
-                      className: "input",
-                      value: planStartTime,
-                      onChange: (e) => setPlanStartTime(e.target.value)
-                    })
-                  ),
-                  React.createElement(
-                    "div",
-                    { className: "field-group" },
-                    React.createElement("span", { style: { fontSize: "0.75rem", color: "var(--text-muted)" } }, "Hora de fi"),
-                    React.createElement("input", {
-                      type: "time",
-                      className: "input",
-                      value: planEndTime,
-                      onChange: (e) => setPlanEndTime(e.target.value)
-                    })
-                  )
-                )
-              ),
-
-              React.createElement(
-                "div",
-                { className: "field-group" },
-                React.createElement("label", { className: "field-label" }, "4. Lloc"),
-                React.createElement("input", {
-                  className: "input",
-                  placeholder: "Indica el lloc",
-                  value: planLocation,
-                  onChange: (e) => setPlanLocation(e.target.value)
-                })
-              ),
-
-              React.createElement(
-                "div",
-                { className: "field-group" },
-                React.createElement("label", { className: "field-label" }, "5. Àpats (si / no)"),
-                React.createElement(
-                  "div",
-                  { className: "toggle-row" },
-                  React.createElement(
-                    "button",
-                    {
-                      type: "button",
-                      className: `chip ${planIncludeMeals ? "active" : ""}`,
-                      onClick: () => setPlanIncludeMeals(true)
-                    },
-                    "Sí"
-                  ),
-                  React.createElement(
-                    "button",
-                    {
-                      type: "button",
-                      className: `chip ${!planIncludeMeals ? "active" : ""}`,
-                      onClick: () => setPlanIncludeMeals(false)
-                    },
-                    "No"
-                  )
-                )
-              ),
-
-              planIncludeMeals &&
-                React.createElement(
-                  "div",
-                  { className: "field-group" },
-                  React.createElement("label", { className: "field-label" }, "Configura els àpats per cada dia"),
-                  enumerateDates(planStartDate, planDaysMode === "multi" ? planEndDate : planStartDate).map((dStr) => {
-                    const chosen = Array.isArray(planDayMeals[dStr]) ? planDayMeals[dStr] : [];
-                    return React.createElement(
-                      "div",
-                      { key: dStr, className: "day-config-box" },
-                      React.createElement("div", { style: { fontWeight: 700, fontSize: "0.8rem" } }, `Dia ${dStr}`),
-                      React.createElement(
-                        "div",
-                        { style: { display: "flex", flexWrap: "wrap", gap: 6 } },
-                        MEAL_TYPES.map((slot) =>
-                          React.createElement(
-                            "button",
-                            {
-                              type: "button",
-                              key: slot,
-                              className: `chip ${chosen.includes(slot) ? "active" : ""}`,
-                              onClick: () => togglePlanDayMeal(dStr, slot)
-                            },
-                            slot
-                          )
-                        )
-                      )
-                    );
-                  })
-                ),
-
-              React.createElement(
-                "div",
-                { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 } },
-                React.createElement("button", { type: "button", className: "btn btn-soft", onClick: handleCancelPlanner }, "Cancel·lar"),
-                React.createElement("button", { type: "submit", className: "btn btn-primary" }, "Guardar")
-              )
-            ),
-
           activeTab === "history" &&
             React.createElement(
               React.Fragment,
@@ -2145,7 +2039,6 @@
                 ? React.createElement("div", { className: "card" }, "Encara no hi ha activitats o trobades arxivades a l'Històric.")
                 : historyItems.map((hItem) => {
                     const origOrganizer = hItem.organizerFamily || currentFamily.name;
-                    const canDeleteHist = origOrganizer === currentFamily.name;
                     return React.createElement(
                       "div",
                       { key: hItem.id, className: `card ${highlightedEventId === hItem.id ? "highlighted" : ""}` },
@@ -2153,7 +2046,7 @@
                       React.createElement(
                         "div",
                         { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } },
-                        `Organitzador original: ${origOrganizer} · ${hItem.startDate}${hItem.endDate && hItem.endDate !== hItem.startDate ? ` → ${hItem.endDate}` : ""}${hItem.location ? ` · ${hItem.location}` : ""}`
+                        `Organitzador: ${origOrganizer} · ${hItem.startDate}${hItem.endDate && hItem.endDate !== hItem.startDate ? ` → ${hItem.endDate}` : ""}${hItem.location ? ` · ${hItem.location}` : ""}`
                       ),
                       React.createElement(
                         "div",
@@ -2166,17 +2059,7 @@
                             onClick: () => handleReuseFromHistory(hItem)
                           },
                           "Reutilitzar"
-                        ),
-                        canDeleteHist &&
-                          React.createElement(
-                            "button",
-                            {
-                              type: "button",
-                              className: "btn btn-danger",
-                              onClick: () => handleDeleteHistoryItem(hItem)
-                            },
-                            "Borrar de l'històric"
-                          )
+                        )
                       )
                     );
                   })
@@ -2229,13 +2112,17 @@
               React.createElement(
                 "h3",
                 { style: { margin: 0 } },
-                modalType === "edit-event" ? "Modificar" : `Assistència (${currentFamily.name})`
+                modalType === "create-event"
+                  ? "Nova activitat / trobada"
+                  : modalType === "edit-event"
+                  ? "Modificar"
+                  : `Assistència (${currentFamily.name})`
               ),
-              modalType === "edit-event" &&
+              (modalType === "create-event" || modalType === "edit-event") &&
                 React.createElement(
                   "form",
                   {
-                    onSubmit: handleSaveEditEvent,
+                    onSubmit: handleSaveCreateOrEditEvent,
                     style: { display: "flex", flexDirection: "column", gap: 10 }
                   },
                   React.createElement(
@@ -2244,8 +2131,9 @@
                     React.createElement("label", { className: "field-label" }, "1. Nom activitat / trobada"),
                     React.createElement("input", {
                       className: "input",
-                      value: editTitle,
-                      onChange: (e) => setEditTitle(e.target.value),
+                      placeholder: "Ex: Calçotada, Cap de setmana a Begur...",
+                      value: formTitle,
+                      onChange: (e) => setFormTitle(e.target.value),
                       required: true
                     })
                   ),
@@ -2260,10 +2148,10 @@
                         "button",
                         {
                           type: "button",
-                          className: `chip ${editDaysMode === "one" ? "active" : ""}`,
+                          className: `chip ${formDaysMode === "one" ? "active" : ""}`,
                           onClick: () => {
-                            setEditDaysMode("one");
-                            setEditEndDate(editStartDate);
+                            setFormDaysMode("one");
+                            setFormEndDate(formStartDate);
                           }
                         },
                         "Un dia"
@@ -2272,20 +2160,20 @@
                         "button",
                         {
                           type: "button",
-                          className: `chip ${editDaysMode === "multi" ? "active" : ""}`,
-                          onClick: () => setEditDaysMode("multi")
+                          className: `chip ${formDaysMode === "multi" ? "active" : ""}`,
+                          onClick: () => setFormDaysMode("multi")
                         },
                         "Més d'un dia"
                       )
                     ),
-                    editDaysMode === "one"
+                    formDaysMode === "one"
                       ? React.createElement("input", {
                           type: "date",
                           className: "input",
-                          value: editStartDate,
+                          value: formStartDate,
                           onChange: (e) => {
-                            setEditStartDate(e.target.value);
-                            setEditEndDate(e.target.value);
+                            setFormStartDate(e.target.value);
+                            setFormEndDate(e.target.value);
                           }
                         })
                       : React.createElement(
@@ -2294,14 +2182,14 @@
                           React.createElement("input", {
                             type: "date",
                             className: "input",
-                            value: editStartDate,
-                            onChange: (e) => setEditStartDate(e.target.value)
+                            value: formStartDate,
+                            onChange: (e) => setFormStartDate(e.target.value)
                           }),
                           React.createElement("input", {
                             type: "date",
                             className: "input",
-                            value: editEndDate,
-                            onChange: (e) => setEditEndDate(e.target.value)
+                            value: formEndDate,
+                            onChange: (e) => setFormEndDate(e.target.value)
                           })
                         )
                   ),
@@ -2315,14 +2203,14 @@
                       React.createElement("input", {
                         type: "time",
                         className: "input",
-                        value: editStartTime,
-                        onChange: (e) => setEditStartTime(e.target.value)
+                        value: formStartTime,
+                        onChange: (e) => setFormStartTime(e.target.value)
                       }),
                       React.createElement("input", {
                         type: "time",
                         className: "input",
-                        value: editEndTime,
-                        onChange: (e) => setEditEndTime(e.target.value)
+                        value: formEndTime,
+                        onChange: (e) => setFormEndTime(e.target.value)
                       })
                     )
                   ),
@@ -2332,8 +2220,9 @@
                     React.createElement("label", { className: "field-label" }, "4. Lloc"),
                     React.createElement("input", {
                       className: "input",
-                      value: editLocation,
-                      onChange: (e) => setEditLocation(e.target.value)
+                      placeholder: "Indica el lloc",
+                      value: formLocation,
+                      onChange: (e) => setFormLocation(e.target.value)
                     })
                   ),
                   React.createElement(
@@ -2347,8 +2236,8 @@
                         "button",
                         {
                           type: "button",
-                          className: `chip ${editIncludeMeals ? "active" : ""}`,
-                          onClick: () => setEditIncludeMeals(true)
+                          className: `chip ${formIncludeMeals ? "active" : ""}`,
+                          onClick: () => setFormIncludeMeals(true)
                         },
                         "Sí"
                       ),
@@ -2356,20 +2245,20 @@
                         "button",
                         {
                           type: "button",
-                          className: `chip ${!editIncludeMeals ? "active" : ""}`,
-                          onClick: () => setEditIncludeMeals(false)
+                          className: `chip ${!formIncludeMeals ? "active" : ""}`,
+                          onClick: () => setFormIncludeMeals(false)
                         },
                         "No"
                       )
                     )
                   ),
-                  editIncludeMeals &&
+                  formIncludeMeals &&
                     React.createElement(
                       "div",
                       { className: "field-group" },
                       React.createElement("label", { className: "field-label" }, "Àpats per dia"),
-                      enumerateDates(editStartDate, editDaysMode === "multi" ? editEndDate : editStartDate).map((dStr) => {
-                        const chosen = Array.isArray(editDayMeals[dStr]) ? editDayMeals[dStr] : [];
+                      enumerateDates(formStartDate, formDaysMode === "multi" ? formEndDate : formStartDate).map((dStr) => {
+                        const chosen = Array.isArray(formDayMeals[dStr]) ? formDayMeals[dStr] : [];
                         return React.createElement(
                           "div",
                           { key: dStr, className: "day-config-box" },
@@ -2384,7 +2273,7 @@
                                   type: "button",
                                   key: slot,
                                   className: `chip ${chosen.includes(slot) ? "active" : ""}`,
-                                  onClick: () => toggleEditDayMeal(dStr, slot)
+                                  onClick: () => toggleFormDayMeal(dStr, slot)
                                 },
                                 slot
                               )
