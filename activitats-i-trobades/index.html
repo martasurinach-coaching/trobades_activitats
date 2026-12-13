@@ -77,11 +77,35 @@
       min-width: 0;
       flex: 1 1 auto;
     }
-    .brand-logo {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
+    .brand-logo-wrap {
+      position: relative;
+      width: 36px;
+      height: 36px;
       flex-shrink: 0;
+    }
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: block;
+    }
+    .logo-badge {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      border: 1.5px solid #fff;
     }
     .brand-text {
       min-width: 0;
@@ -200,6 +224,10 @@
       width: 100%;
       min-width: 0;
     }
+    .card.highlighted {
+      border: 2px solid var(--sea-mid);
+      box-shadow: 0 0 0 3px rgba(22, 121, 184, 0.18);
+    }
     .field-group {
       display: flex;
       flex-direction: column;
@@ -219,6 +247,7 @@
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      align-items: center;
     }
     .btn {
       border: none;
@@ -264,6 +293,15 @@
       flex-direction: column;
       gap: 6px;
     }
+    .person-att-box {
+      background: #f4fafe;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
     .meal-slot-card {
       background: #f4fafe;
       border: 1px solid var(--border-soft);
@@ -297,6 +335,20 @@
       font-weight: 600;
       padding: 10px 12px;
       border-radius: 12px;
+    }
+    .notif-item {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: #f4fafe;
+      border: 1px solid var(--border-soft);
+      font-size: 0.82rem;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+    }
+    .notif-item.unread {
+      background: #e8f4fc;
+      border-color: var(--sea-mid);
     }
     .tabbar {
       position: fixed;
@@ -456,19 +508,40 @@
 
     function App() {
       const [firebaseConfig, setFirebaseConfig] = useState(null);
-      const [selectedFamilyId, setSelectedFamilyId] = useState(FAMILIES[0].id);
-      const [hasChosenFamily, setHasChosenFamily] = useState(false);
+      const [selectedFamilyId, setSelectedFamilyId] = useState(() => {
+        try {
+          return localStorage.getItem("trobades_selected_family_id") || FAMILIES[0].id;
+        } catch (_) {
+          return FAMILIES[0].id;
+        }
+      });
+      const [hasChosenFamily, setHasChosenFamily] = useState(() => {
+        try {
+          return localStorage.getItem("trobades_has_chosen_family") === "1";
+        } catch (_) {
+          return false;
+        }
+      });
       const [activeTab, setActiveTab] = useState("events");
+      const [highlightedEventId, setHighlightedEventId] = useState(null);
 
       const [events, setEvents] = useState([]);
       const [historyItems, setHistoryItems] = useState([]);
-      const [notifications, setNotifications] = useState([]);
+      const [notifications, setNotifications] = useState(() => {
+        try {
+          const raw = localStorage.getItem("trobades_notifications_cache");
+          return raw ? JSON.parse(raw) : [];
+        } catch (_) {
+          return [];
+        }
+      });
       const [showNotificationsModal, setShowNotificationsModal] = useState(false);
 
       const [statusToast, setStatusToast] = useState("");
       const [notifyingId, setNotifyingId] = useState(null);
       const [expandedMealEventId, setExpandedMealEventId] = useState(null);
       const [selectedTricountEventId, setSelectedTricountEventId] = useState(null);
+      const [cookDrafts, setCookDrafts] = useState({});
 
       // Formulari del Planificador
       const [planTitle, setPlanTitle] = useState("");
@@ -494,8 +567,9 @@
       const [editIncludeMeals, setEditIncludeMeals] = useState(false);
       const [editDayMeals, setEditDayMeals] = useState({});
 
+      // Assistència persona per persona
       const [pickedMembers, setPickedMembers] = useState([]);
-      const [pickedMealIds, setPickedMealIds] = useState([]);
+      const [personMealMap, setPersonMealMap] = useState({});
       const [attendanceNote, setAttendanceNote] = useState("");
 
       // Estat d'una nova despesa al Tricount
@@ -509,16 +583,37 @@
       const currentFamily = FAMILIES.find((f) => f.id === selectedFamilyId) || FAMILIES[0];
       const currentActorLabel = `${currentFamily.members[0]} (${currentFamily.name})`;
 
-      const triggerToastAndPush = async (text) => {
+      useEffect(() => {
+        try {
+          localStorage.setItem("trobades_selected_family_id", selectedFamilyId);
+          localStorage.setItem("trobades_has_chosen_family", hasChosenFamily ? "1" : "0");
+        } catch (_) {}
+      }, [selectedFamilyId, hasChosenFamily]);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem("trobades_notifications_cache", JSON.stringify(notifications.slice(0, 60)));
+        } catch (_) {}
+      }, [notifications]);
+
+      const triggerToastAndPush = async (text, targetEventId = null, targetTab = "events") => {
         setStatusToast(text);
         const notif = {
           id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           text,
+          eventId: targetEventId || "",
+          targetTab: targetTab || "events",
           actorFamily: currentFamily.name,
           createdAt: Date.now(),
-          read: false
+          readBy: []
         };
-        setNotifications((prev) => [notif, ...prev]);
+        setNotifications((prev) => {
+          const next = [notif, ...prev];
+          try {
+            localStorage.setItem("trobades_notifications_cache", JSON.stringify(next.slice(0, 60)));
+          } catch (_) {}
+          return next;
+        });
         if (dbRef) {
           await dbRef.setDoc(dbRef.doc(dbRef.db, "notifications", notif.id), notif, { merge: true }).catch(() => {});
         }
@@ -578,7 +673,14 @@
         });
         const unsubNotif = onSnapshot(collection(db, "notifications"), (snap) => {
           const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-          setNotifications(list);
+          setNotifications((prev) => {
+            const byId = new Map();
+            list.forEach((item) => byId.set(item.id, item));
+            prev.forEach((item) => {
+              if (!byId.has(item.id)) byId.set(item.id, item);
+            });
+            return Array.from(byId.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          });
         });
 
         return () => { unsubAct(); unsubMeet(); unsubHist(); unsubNotif(); };
@@ -623,6 +725,11 @@
       const persistHistoryEvent = async (item) => {
         if (!dbRef) return;
         await dbRef.setDoc(dbRef.doc(dbRef.db, "historyEvents", item.id), item, { merge: true });
+      };
+
+      const removeHistoryDoc = async (histId) => {
+        if (!dbRef) return;
+        await dbRef.deleteDoc(dbRef.doc(dbRef.db, "historyEvents", histId)).catch(() => {});
       };
 
       const togglePlanDayMeal = (dateStr, slot) => {
@@ -695,7 +802,11 @@
         setEvents((prev) => [newItem, ...prev]);
         await persistEvent(newItem);
         resetPlannerForm();
-        await triggerToastAndPush(`Nova activitat creada: "${newItem.title}" (${currentFamily.name}).`);
+        await triggerToastAndPush(
+          `${currentFamily.name} ha creat l'activitat "${newItem.title}".`,
+          newItem.id,
+          "events"
+        );
         setActiveTab("events");
       };
 
@@ -780,31 +891,72 @@
         await persistEvent(updatedItem);
         setModalType(null);
         setTargetItem(null);
-        await triggerToastAndPush(`Modificada "${updatedItem.title}" per ${currentFamily.name}.`);
+        await triggerToastAndPush(
+          `${currentFamily.name} ha modificat "${updatedItem.title}".`,
+          updatedItem.id,
+          "events"
+        );
       };
 
       const openAttendanceModal = (item) => {
         setTargetItem(item);
         setModalType("join-event");
         const existing = item.attendees?.[currentFamily.name];
-        setPickedMembers(Array.isArray(existing) ? [...existing] : [...currentFamily.members]);
+        const initialMembers = Array.isArray(existing) ? [...existing] : [...currentFamily.members];
+        setPickedMembers(initialMembers);
         setAttendanceNote(item.attendanceNotes?.[currentFamily.name] || "");
 
-        const preselectedMeals = (item.meals || [])
-          .filter((ml) => {
-            const names = Array.isArray(ml.attendeeNames) ? ml.attendeeNames : [];
-            return currentFamily.members.some((m) => names.includes(m));
-          })
-          .map((ml) => ml.id);
-        setPickedMealIds(preselectedMeals);
+        const initialMap = {};
+        currentFamily.members.forEach((m) => {
+          const mMeals = (item.meals || [])
+            .filter((ml) => Array.isArray(ml.attendeeNames) && ml.attendeeNames.includes(m))
+            .map((ml) => ml.id);
+          initialMap[m] = mMeals;
+        });
+        setPersonMealMap(initialMap);
       };
 
-      const toggleMember = (member) => {
-        setPickedMembers((prev) => prev.includes(member) ? prev.filter((m) => m !== member) : [...prev, member]);
+      const toggleMemberAttendance = (member) => {
+        setPickedMembers((prev) => {
+          const exists = prev.includes(member);
+          const next = exists ? prev.filter((m) => m !== member) : [...prev, member];
+          if (exists) {
+            setPersonMealMap((pm) => ({ ...pm, [member]: [] }));
+          }
+          return next;
+        });
       };
 
-      const togglePickedMeal = (mealId) => {
-        setPickedMealIds((prev) => prev.includes(mealId) ? prev.filter((id) => id !== mealId) : [...prev, mealId]);
+      const togglePersonMeal = (member, mealId) => {
+        setPickedMembers((prev) => (prev.includes(member) ? prev : [...prev, member]));
+        setPersonMealMap((prev) => {
+          const cur = Array.isArray(prev[member]) ? prev[member] : [];
+          const exists = cur.includes(mealId);
+          return {
+            ...prev,
+            [member]: exists ? cur.filter((id) => id !== mealId) : [...cur, mealId]
+          };
+        });
+      };
+
+      const setAllMealsForPerson = (member, allMealIds) => {
+        setPickedMembers((prev) => (prev.includes(member) ? prev : [...prev, member]));
+        setPersonMealMap((prev) => ({
+          ...prev,
+          [member]: [...allMealIds]
+        }));
+      };
+
+      const setAllMealsForAllAttending = (allMealIds) => {
+        const activePeople = pickedMembers.length > 0 ? pickedMembers : [...currentFamily.members];
+        setPickedMembers(activePeople);
+        setPersonMealMap((prev) => {
+          const next = { ...prev };
+          activePeople.forEach((m) => {
+            next[m] = [...allMealIds];
+          });
+          return next;
+        });
       };
 
       const handleSaveAttendance = async (e) => {
@@ -828,11 +980,13 @@
         const nextMeals = (targetItem.meals || []).map((ml) => {
           const existingNames = Array.isArray(ml.attendeeNames) ? ml.attendeeNames : [];
           const withoutCurrentFamily = existingNames.filter((n) => !currentFamily.members.includes(n));
-          const shouldBeInMeal = pickedMealIds.includes(ml.id);
-          const updatedNames = shouldBeInMeal
-            ? [...withoutCurrentFamily, ...pickedMembers]
-            : withoutCurrentFamily;
-          return { ...ml, attendeeNames: updatedNames };
+          const membersInThisMeal = pickedMembers.filter(
+            (m) => Array.isArray(personMealMap[m]) && personMealMap[m].includes(ml.id)
+          );
+          return {
+            ...ml,
+            attendeeNames: [...withoutCurrentFamily, ...membersInThisMeal]
+          };
         });
 
         const updatedItem = {
@@ -846,13 +1000,21 @@
         await persistEvent(updatedItem);
         setModalType(null);
         setTargetItem(null);
-        await triggerToastAndPush(`Assistència actualitzada a "${updatedItem.title}" (${currentFamily.name}).`);
+        await triggerToastAndPush(
+          `${currentFamily.name} ha actualitzat l'assistència a "${updatedItem.title}".`,
+          updatedItem.id,
+          "events"
+        );
       };
 
       const handleDeleteEvent = async (item) => {
         setEvents((prev) => prev.filter((ev) => ev.id !== item.id));
         await removeEventDoc(item);
-        await triggerToastAndPush(`Esborrada "${item.title}" per ${currentFamily.name}.`);
+        await triggerToastAndPush(
+          `${currentFamily.name} ha esborrat "${item.title}".`,
+          null,
+          "events"
+        );
       };
 
       const handleArchiveToHistory = async (item) => {
@@ -878,7 +1040,21 @@
         setEvents((prev) => prev.filter((ev) => ev.id !== item.id));
         await persistHistoryEvent(histRecord);
         await removeEventDoc(item);
-        await triggerToastAndPush(`Arxivada "${item.title}" a l'Històric.`);
+        await triggerToastAndPush(
+          `${currentFamily.name} ha passat "${item.title}" a l'Històric.`,
+          histRecord.id,
+          "history"
+        );
+      };
+
+      const handleDeleteHistoryItem = async (histItem) => {
+        setHistoryItems((prev) => prev.filter((h) => h.id !== histItem.id));
+        await removeHistoryDoc(histItem.id);
+        await triggerToastAndPush(
+          `${currentFamily.name} ha esborrat "${histItem.title}" de l'Històric.`,
+          null,
+          "history"
+        );
       };
 
       const handleReuseFromHistory = (histItem) => {
@@ -905,10 +1081,10 @@
         setPlanIncludeMeals(Boolean(histItem.includeMeals || (histItem.meals && histItem.meals.length > 0)));
         setPlanDayMeals(dayMap);
         setActiveTab("planner");
-        setStatusToast(`Carregada "${histItem.title}" de l'Històric (sense Tricount). Revisa i prem Guardar per publicar-la.`);
+        setStatusToast(`Reutilitzant "${histItem.title}" amb ${currentFamily.name} com a organitzador (sense Tricount). Prem Guardar per publicar-la.`);
       };
 
-      const handleUpdateWhatToCook = async (eventId, mealId, val) => {
+      const handleSaveWhatToCook = async (eventId, mealId, val) => {
         const updatedList = events.map((ev) => {
           if (ev.id !== eventId) return ev;
           const nextMeals = (ev.meals || []).map((ml) =>
@@ -919,6 +1095,11 @@
         setEvents(updatedList);
         const found = updatedList.find((ev) => ev.id === eventId);
         if (found) await persistEvent(found);
+        await triggerToastAndPush(
+          `${currentFamily.name} ha actualitzat "Què cuinaràs?" a "${found ? found.title : "activitat"}".`,
+          eventId,
+          "meals"
+        );
       };
 
       const handleClaimMealRole = async (eventId, mealId, roleType) => {
@@ -941,7 +1122,11 @@
         setEvents(updatedList);
         const found = updatedList.find((ev) => ev.id === eventId);
         if (found) await persistEvent(found);
-        await triggerToastAndPush(`Canvi en àpats a una activitat (${currentFamily.name}).`);
+        await triggerToastAndPush(
+          `${currentFamily.name} ha actualitzat qui ${roleType === "cook" ? "fa" : "compra"} un àpat a "${found ? found.title : "activitat"}".`,
+          eventId,
+          "meals"
+        );
       };
 
       const handleAddMealSlotToEvent = async (eventId, dateStr, slot) => {
@@ -966,6 +1151,11 @@
         setEvents(updatedList);
         const found = updatedList.find((ev) => ev.id === eventId);
         if (found) await persistEvent(found);
+        await triggerToastAndPush(
+          `${currentFamily.name} ha afegit ${slot} (${dateStr}) a "${found ? found.title : "activitat"}".`,
+          eventId,
+          "meals"
+        );
       };
 
       const handleDeleteMealSlot = async (eventId, mealId) => {
@@ -977,6 +1167,11 @@
         setEvents(updatedList);
         const found = updatedList.find((ev) => ev.id === eventId);
         if (found) await persistEvent(found);
+        await triggerToastAndPush(
+          `${currentFamily.name} ha esborrat un àpat a "${found ? found.title : "activitat"}".`,
+          eventId,
+          "meals"
+        );
       };
 
       const getEventAttendingPeople = (ev) => {
@@ -1020,7 +1215,11 @@
 
         setExpenseDesc("");
         setExpenseAmount("");
-        await triggerToastAndPush(`Nova despesa al Tricount de "${ev.title}" (${newExpense.amount.toFixed(2)} €).`);
+        await triggerToastAndPush(
+          `${currentFamily.name} ha afegit una despesa (${newExpense.amount.toFixed(2)} €) a "${ev.title}".`,
+          ev.id,
+          "tricount"
+        );
       };
 
       const handleCloseTricountAndMoveToHistory = async (ev) => {
@@ -1054,7 +1253,8 @@
           `🔗 *App:* ${APP_URL}`
         ]
           .filter(Boolean)
-          .join("\n");
+          .join("
+");
       };
 
       const handleNotifyGroup = (ev) => {
@@ -1088,16 +1288,36 @@
 
       const handleOpenNotificationsModal = async () => {
         setShowNotificationsModal(true);
-        const updated = notifications.map((n) => ({ ...n, read: true }));
+        const updated = notifications.map((n) => {
+          const rBy = Array.isArray(n.readBy) ? n.readBy : [];
+          return rBy.includes(currentFamily.id) ? n : { ...n, readBy: [...rBy, currentFamily.id] };
+        });
         setNotifications(updated);
         if (dbRef) {
           await Promise.all(
-            updated.map((n) => dbRef.setDoc(dbRef.doc(dbRef.db, "notifications", n.id), { read: true }, { merge: true }).catch(() => {}))
+            updated.map((n) =>
+              dbRef.setDoc(dbRef.doc(dbRef.db, "notifications", n.id), { readBy: n.readBy || [] }, { merge: true }).catch(() => {})
+            )
           );
         }
       };
 
-      const unreadCount = notifications.filter((n) => !n.read).length;
+      const handleClickNotificationItem = (notif) => {
+        setShowNotificationsModal(false);
+        const nextTab = notif.targetTab || "events";
+        setActiveTab(nextTab);
+        if (notif.eventId) {
+          if (nextTab === "meals") setExpandedMealEventId(notif.eventId);
+          if (nextTab === "tricount") setSelectedTricountEventId(notif.eventId);
+          setHighlightedEventId(notif.eventId);
+          setTimeout(() => setHighlightedEventId(null), 3500);
+        }
+      };
+
+      const unreadNotifications = notifications.filter(
+        (n) => !(Array.isArray(n.readBy) && n.readBy.includes(currentFamily.id))
+      );
+      const unreadCount = unreadNotifications.length;
 
       if (!hasChosenFamily) {
         return React.createElement(
@@ -1112,7 +1332,12 @@
               React.createElement(
                 "div",
                 { className: "brand-row" },
-                React.createElement("img", { src: "/icon.svg", alt: "Logo Activitats i Trobades", className: "brand-logo" }),
+                React.createElement(
+                  "div",
+                  { className: "brand-logo-wrap" },
+                  React.createElement("img", { src: "/icon.svg", alt: "Logo Activitats i Trobades", className: "brand-logo" }),
+                  unreadCount > 0 && React.createElement("span", { className: "logo-badge" }, unreadCount)
+                ),
                 React.createElement(
                   "div",
                   { className: "brand-text" },
@@ -1175,7 +1400,12 @@
             React.createElement(
               "div",
               { className: "brand-row" },
-              React.createElement("img", { src: "/icon.svg", alt: "Logo Activitats i Trobades", className: "brand-logo" }),
+              React.createElement(
+                "div",
+                { className: "brand-logo-wrap" },
+                React.createElement("img", { src: "/icon.svg", alt: "Logo Activitats i Trobades", className: "brand-logo" }),
+                unreadCount > 0 && React.createElement("span", { className: "logo-badge" }, unreadCount)
+              ),
               React.createElement(
                 "div",
                 { className: "brand-text" },
@@ -1269,7 +1499,7 @@
 
                     return React.createElement(
                       "div",
-                      { key: ev.id, className: "card" },
+                      { key: ev.id, className: `card ${highlightedEventId === ev.id ? "highlighted" : ""}` },
                       React.createElement("div", { style: { fontWeight: 700, fontSize: "0.98rem" } }, ev.title),
                       React.createElement(
                         "div",
@@ -1329,7 +1559,7 @@
 
                     return React.createElement(
                       "div",
-                      { key: ev.id, className: "card" },
+                      { key: ev.id, className: `card ${highlightedEventId === ev.id ? "highlighted" : ""}` },
                       React.createElement(
                         "div",
                         {
@@ -1373,6 +1603,8 @@
                                     const isCookMine = ml.cookFamily === currentFamily.name;
                                     const isBuyerMine = ml.buyerFamily === currentFamily.name;
                                     const mealPeople = Array.isArray(ml.attendeeNames) ? ml.attendeeNames : [];
+                                    const draftCookVal = cookDrafts[ml.id] !== undefined ? cookDrafts[ml.id] : (ml.whatToCook || "");
+
                                     return React.createElement(
                                       "div",
                                       { key: ml.id, className: "meal-slot-card" },
@@ -1401,12 +1633,39 @@
                                         "div",
                                         { className: "field-group" },
                                         React.createElement("span", { style: { fontSize: "0.76rem", fontWeight: 600 } }, "Què cuinaràs?"),
-                                        React.createElement("input", {
-                                          className: "input",
-                                          placeholder: "Escriu què es cuinarà...",
-                                          value: ml.whatToCook || "",
-                                          onChange: (e) => handleUpdateWhatToCook(ev.id, ml.id, e.target.value)
-                                        })
+                                        isCookMine
+                                          ? React.createElement(
+                                              "div",
+                                              { style: { display: "flex", gap: 6, alignItems: "center" } },
+                                              React.createElement("input", {
+                                                className: "input",
+                                                placeholder: "Escriu què es cuinarà...",
+                                                value: draftCookVal,
+                                                onChange: (e) => setCookDrafts((prev) => ({ ...prev, [ml.id]: e.target.value }))
+                                              }),
+                                              React.createElement(
+                                                "button",
+                                                {
+                                                  type: "button",
+                                                  className: "btn btn-primary",
+                                                  onClick: () => handleSaveWhatToCook(ev.id, ml.id, draftCookVal)
+                                                },
+                                                ml.whatToCook ? "Modificar" : "Guardar"
+                                              )
+                                            )
+                                          : React.createElement(
+                                              "div",
+                                              {
+                                                style: {
+                                                  padding: "8px 10px",
+                                                  borderRadius: 10,
+                                                  background: "#fff",
+                                                  border: "1px solid var(--border-soft)",
+                                                  fontSize: "0.84rem"
+                                                }
+                                              },
+                                              ml.whatToCook || "Pendent d'indicar pel cuiner."
+                                            )
                                       ),
                                       React.createElement(
                                         "div",
@@ -1485,7 +1744,7 @@
                       const totalSpent = (ev.expenses || []).reduce((acc, ex) => acc + Number(ex.amount || 0), 0);
                       return React.createElement(
                         "div",
-                        { key: ev.id, className: "card" },
+                        { key: ev.id, className: `card ${highlightedEventId === ev.id ? "highlighted" : ""}` },
                         React.createElement("div", { style: { fontWeight: 700, fontSize: "0.98rem" } }, ev.title),
                         React.createElement(
                           "div",
@@ -1885,27 +2144,43 @@
               React.createElement("h2", { style: { margin: 0, fontSize: "1.08rem" } }, "Històric"),
               historyItems.length === 0
                 ? React.createElement("div", { className: "card" }, "Encara no hi ha activitats o trobades arxivades a l'Històric.")
-                : historyItems.map((hItem) =>
-                    React.createElement(
+                : historyItems.map((hItem) => {
+                    const origOrganizer = hItem.organizerFamily || currentFamily.name;
+                    const canDeleteHist = origOrganizer === currentFamily.name;
+                    return React.createElement(
                       "div",
-                      { key: hItem.id, className: "card" },
+                      { key: hItem.id, className: `card ${highlightedEventId === hItem.id ? "highlighted" : ""}` },
                       React.createElement("div", { style: { fontWeight: 700, fontSize: "0.98rem" } }, hItem.title),
                       React.createElement(
                         "div",
                         { style: { fontSize: "0.8rem", color: "var(--text-muted)", margin: "4px 0 8px" } },
-                        `${hItem.startDate}${hItem.endDate && hItem.endDate !== hItem.startDate ? ` → ${hItem.endDate}` : ""}${hItem.location ? ` · ${hItem.location}` : ""}`
+                        `Organitzador original: ${origOrganizer} · ${hItem.startDate}${hItem.endDate && hItem.endDate !== hItem.startDate ? ` → ${hItem.endDate}` : ""}${hItem.location ? ` · ${hItem.location}` : ""}`
                       ),
                       React.createElement(
-                        "button",
-                        {
-                          type: "button",
-                          className: "btn btn-vine",
-                          onClick: () => handleReuseFromHistory(hItem)
-                        },
-                        "Reutilitzar"
+                        "div",
+                        { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
+                        React.createElement(
+                          "button",
+                          {
+                            type: "button",
+                            className: "btn btn-vine",
+                            onClick: () => handleReuseFromHistory(hItem)
+                          },
+                          "Reutilitzar"
+                        ),
+                        canDeleteHist &&
+                          React.createElement(
+                            "button",
+                            {
+                              type: "button",
+                              className: "btn btn-danger",
+                              onClick: () => handleDeleteHistoryItem(hItem)
+                            },
+                            "Borrar de l'històric"
+                          )
                       )
-                    )
-                  )
+                    );
+                  })
             )
         ),
 
@@ -1924,23 +2199,24 @@
               ),
               notifications.length === 0
                 ? React.createElement("div", { style: { fontSize: "0.84rem", color: "var(--text-muted)" } }, "No hi ha notificacions.")
-                : notifications.map((n) =>
-                    React.createElement(
-                      "div",
+                : notifications.map((n) => {
+                    const isUnread = !(Array.isArray(n.readBy) && n.readBy.includes(currentFamily.id));
+                    return React.createElement(
+                      "button",
                       {
                         key: n.id,
-                        style: {
-                          padding: "8px 10px",
-                          borderRadius: 10,
-                          background: "#f4fafe",
-                          border: "1px solid var(--border-soft)",
-                          fontSize: "0.82rem"
-                        }
+                        type: "button",
+                        className: `notif-item ${isUnread ? "unread" : ""}`,
+                        onClick: () => handleClickNotificationItem(n)
                       },
                       React.createElement("div", { style: { fontWeight: 600 } }, n.text),
-                      React.createElement("div", { style: { fontSize: "0.72rem", color: "var(--text-muted)" } }, new Date(n.createdAt || Date.now()).toLocaleString())
-                    )
-                  )
+                      React.createElement(
+                        "div",
+                        { style: { fontSize: "0.72rem", color: "var(--text-muted)", marginTop: 2 } },
+                        `${new Date(n.createdAt || Date.now()).toLocaleString()} · Clica per anar-hi`
+                      )
+                    );
+                  })
             )
           ),
 
@@ -2125,49 +2401,76 @@
                     React.createElement("button", { type: "submit", className: "btn btn-primary" }, "Guardar")
                   )
                 ),
-              modalType === "join-event" &&
-                React.createElement(
+              modalType === "join-event" && (() => {
+                const evMeals = (targetItem && Array.isArray(targetItem.meals)) ? targetItem.meals : [];
+                const allMealIds = evMeals.map((ml) => ml.id);
+                return React.createElement(
                   "form",
                   { onSubmit: handleSaveAttendance, style: { display: "flex", flexDirection: "column", gap: 10 } },
-                  React.createElement("div", { style: { fontSize: "0.82rem", fontWeight: 700 } }, "Persones que assisteixen:"),
-                  React.createElement(
-                    "div",
-                    { style: { display: "flex", flexWrap: "wrap", gap: 6 } },
-                    currentFamily.members.map((m) =>
+                  React.createElement("div", { style: { fontSize: "0.82rem", fontWeight: 700 } }, "Assistència per persona i àpats:"),
+                  allMealIds.length > 0 &&
+                    React.createElement(
+                      "div",
+                      { className: "toggle-row" },
                       React.createElement(
                         "button",
                         {
                           type: "button",
-                          key: m,
-                          className: `chip ${pickedMembers.includes(m) ? "active" : ""}`,
-                          onClick: () => toggleMember(m)
+                          className: "btn btn-soft",
+                          onClick: () => setAllMealsForAllAttending(allMealIds)
                         },
-                        m
+                        "Tots van a tots els àpats"
                       )
-                    )
-                  ),
-                  targetItem && Array.isArray(targetItem.meals) && targetItem.meals.length > 0 &&
-                    React.createElement(
+                    ),
+                  currentFamily.members.map((m) => {
+                    const isAttending = pickedMembers.includes(m);
+                    const memberMealIds = Array.isArray(personMealMap[m]) ? personMealMap[m] : [];
+                    return React.createElement(
                       "div",
-                      { className: "field-group" },
-                      React.createElement("div", { style: { fontSize: "0.82rem", fontWeight: 700 } }, "En quins àpats estàs:"),
+                      { key: m, className: "person-att-box" },
                       React.createElement(
                         "div",
-                        { style: { display: "flex", flexWrap: "wrap", gap: 6 } },
-                        targetItem.meals.map((ml) =>
+                        { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" } },
+                        React.createElement(
+                          "button",
+                          {
+                            type: "button",
+                            className: `chip ${isAttending ? "active" : ""}`,
+                            onClick: () => toggleMemberAttendance(m)
+                          },
+                          `${isAttending ? "✓ " : ""}${m}`
+                        ),
+                        allMealIds.length > 0 &&
                           React.createElement(
                             "button",
                             {
                               type: "button",
-                              key: ml.id,
-                              className: `chip ${pickedMealIds.includes(ml.id) ? "active" : ""}`,
-                              onClick: () => togglePickedMeal(ml.id)
+                              className: "btn btn-soft",
+                              style: { padding: "5px 9px", fontSize: "0.75rem" },
+                              onClick: () => setAllMealsForPerson(m, allMealIds)
                             },
-                            `${ml.date || targetItem.startDate} · ${ml.slot}`
+                            "Tots els àpats"
+                          )
+                      ),
+                      evMeals.length > 0 &&
+                        React.createElement(
+                          "div",
+                          { style: { display: "flex", flexWrap: "wrap", gap: 6 } },
+                          evMeals.map((ml) =>
+                            React.createElement(
+                              "button",
+                              {
+                                type: "button",
+                                key: ml.id,
+                                className: `chip ${memberMealIds.includes(ml.id) ? "active" : ""}`,
+                                onClick: () => togglePersonMeal(m, ml.id)
+                              },
+                              `${ml.date || targetItem.startDate} · ${ml.slot}`
+                            )
                           )
                         )
-                      )
-                    ),
+                    );
+                  }),
                   React.createElement(
                     "div",
                     { className: "field-group" },
@@ -2185,7 +2488,8 @@
                     React.createElement("button", { type: "button", className: "btn btn-soft", onClick: () => setModalType(null) }, "Cancel·lar"),
                     React.createElement("button", { type: "submit", className: "btn btn-primary" }, "Confirmar")
                   )
-                )
+                );
+              })()
             )
           ),
 
