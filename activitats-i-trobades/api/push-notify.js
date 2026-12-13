@@ -13,7 +13,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         mode: 'local_sw_fallback',
-        message: 'Sense claus VAPID al servidor; s’ha usat notificació local i Badging API.'
+        message: 'Sense claus VAPID al servidor; s’ha usat notificació del Service Worker i Badging API.'
       });
     }
 
@@ -25,7 +25,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         mode: 'webpush_not_installed',
-        message: 'Mòdul web-push no instal·lat; s’ha usat notificació local i Badging API.'
+        message: 'Mòdul web-push no instal·lat; s’ha usat notificació del Service Worker i Badging API.'
       });
     }
 
@@ -38,15 +38,20 @@ export default async function handler(req, res) {
       badgeCount: typeof badgeCount === 'number' ? badgeCount : 1
     });
 
-    await Promise.all(
+    const results = await Promise.all(
       subs.map((sub) =>
         sub && sub.endpoint
-          ? webpush.sendNotification(sub, payloadStr).catch(() => null)
-          : Promise.resolve(null)
+          ? webpush.sendNotification(sub, payloadStr).then(() => true).catch(() => false)
+          : Promise.resolve(false)
       )
     );
 
-    return res.status(200).json({ ok: true, mode: 'webpush_sent', delivered: subs.length });
+    return res.status(200).json({
+      ok: true,
+      mode: 'webpush_sent',
+      delivered: results.filter(Boolean).length,
+      total: subs.length
+    });
   } catch (err) {
     return res.status(500).json({ error: 'Error en enviar push', details: String(err) });
   }
