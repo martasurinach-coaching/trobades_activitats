@@ -1054,8 +1054,7 @@
           `🔗 *App:* ${APP_URL}`
         ]
           .filter(Boolean)
-          .join("
-");
+          .join("\n");
       };
 
       const handleNotifyGroup = (ev) => {
@@ -1461,7 +1460,7 @@
                                         type: "button",
                                         className: "btn btn-primary",
                                         style: { padding: "6px 10px", fontSize: "0.76rem" },
-                                        onClick: () => handleAddMealSlot(ev.id, dStr, slot)
+                                        onClick: () => handleAddMealSlotToEvent(ev.id, dStr, slot)
                                       },
                                       `+ ${slot}`
                                     )
